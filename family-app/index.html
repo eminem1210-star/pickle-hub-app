@@ -801,101 +801,363 @@ async function saveBrushRecord(memberId, slot, done, zones, source){
 }
 
 // ============================================================
-// 5) 偏頭痛チェック（Open-Meteo: 東海市周辺・キー不要）
+// 5) 偏頭痛チェック（単体版「偏頭痛リスクチェック」と同じ内容）
+//    天気・気圧60点＋今日の体調40点＝100点で判定。データは Open-Meteo（キー不要）
 // ============================================================
-const TOKAI = { lat: 35.02, lon: 136.88 };
-async function fetchPressure(){
-  if(MIGWX) return MIGWX;
-  const url = 'https://api.open-meteo.com/v1/forecast?latitude='+TOKAI.lat+'&longitude='+TOKAI.lon
-    + '&current=pressure_msl,temperature_2m,weather_code&hourly=pressure_msl&timezone=Asia%2FTokyo&forecast_days=3&past_days=1';
+const MIG_AREAS = [
+  {k:'tokai', label:'東海市', lat:35.02, lon:136.88},
+  {k:'obu',   label:'大府市', lat:35.01, lon:136.96},
+  {k:'chita', label:'知多市', lat:34.99, lon:136.87},
+  {k:'handa', label:'半田市', lat:34.89, lon:136.93},
+  {k:'nagoya',label:'名古屋市', lat:35.18, lon:136.91},
+];
+// 今日の体調チェック10項目（単体版と同じ項目・点数）
+const MIG_FACTORS = [
+  {k:'sleep_short', label:'睡眠不足', pts:8},
+  {k:'sleep_bad',   label:'よく眠れなかった', pts:6},
+  {k:'stress',      label:'ストレスが強い', pts:7},
+  {k:'fatigue',     label:'疲れがたまっている', pts:6},
+  {k:'neck',        label:'肩・首がこっている', pts:5},
+  {k:'alcohol',     label:'前日にお酒を飲んだ', pts:5},
+  {k:'eyes',        label:'目の疲れ', pts:4},
+  {k:'dehydration', label:'水分が足りていない', pts:4},
+  {k:'skipped_meal',label:'食事を抜いた', pts:4},
+  {k:'screen',      label:'画面を長く見た', pts:3},
+];
+const migFactorOf = k => MIG_FACTORS.find(f=>f.k===k);
+function migPersonalScore(factors){ return Math.min(40, (factors||[]).reduce((s,k)=>s+((migFactorOf(k)||{}).pts||0), 0)); }
+function migLevelFor(score){
+  if(score < 20) return '低い';
+  if(score < 40) return 'やや注意';
+  if(score < 60) return '注意';
+  if(score < 80) return '高い';
+  return '非常に高い';
+}
+function migLevelColor(label){
+  return {'低い':'#2f9e44','やや注意':'#b7a600','注意':'#f08c00','高い':'#e8590c','非常に高い':'#e03131'}[label] || '#6b7a67';
+}
+function wxLabel(code){
+  if(code===0) return '快晴';
+  if(code===1) return '晴れ';
+  if(code===2) return '晴れ時々くもり';
+  if(code===3) return 'くもり';
+  if(code===45||code===48) return '霧';
+  if(code===51||code===53||code===55) return '霧雨';
+  if(code===56||code===57) return '凍結霧雨';
+  if(code===61||code===63) return '雨';
+  if(code===65) return '大雨';
+  if(code===66||code===67) return '凍結雨';
+  if(code===71||code===73||code===75||code===77) return '雪';
+  if(code===80||code===81) return 'にわか雨';
+  if(code===82) return '激しいにわか雨';
+  if(code===85||code===86) return 'にわか雪';
+  if(code===95) return '雷雨';
+  if(code===96||code===99) return '雷雨（雹）';
+  return '—';
+}
+// 区間内の「ピーク→その後の谷」の最大低下幅（hPa）
+function maxDecline(vals){
+  let peak = -Infinity, best = 0;
+  for(const v of vals){ if(v > peak) peak = v; const d = peak - v; if(d > best) best = d; }
+  return Math.round(best * 10) / 10;
+}
+function drop24Score(d){ if(d < 3) return 0; if(d < 5) return 5; if(d < 8) return 10; if(d < 12) return 14; if(d < 16) return 18; return 22; }
+function drop6Score(d){ if(d < 3) return 0; return Math.min(28, 12 + Math.round((d - 3) * 4)); }
+function drop3Score(d){ if(d < 2) return 0; if(d < 3.5) return 6; return 10; }
+function lowPressureScore(p){ if(p < 1005) return 10; if(p < 1010) return 5; return 0; }
+function humidityScore(h){ if(h >= 80) return 4; if(h >= 70) return 2; return 0; }
+function weatherCodeScore(codes){
+  if(codes.some(c=>c===95||c===96||c===99)) return {pts:10, label:'雷雨の予報'};
+  if(codes.some(c=>[61,63,65,66,67,80,81,82].includes(c))) return {pts:6, label:'雨の予報'};
+  return {pts:0, label:''};
+}
+// 天気スコア（60点満点）の内訳を作る。parts={drop3,drop6,drop24,pressure,humidity,tempDiff,codes}
+function migWeatherBreakdown(p){
+  const reasons = [];
+  let dropPts = 0;
+  const d24 = drop24Score(p.drop24); if(d24 > 0){ reasons.push({label:'24時間で '+p.drop24.toFixed(1)+' hPa 低下', points:d24, drop:true}); dropPts += d24; }
+  const d6 = drop6Score(p.drop6); if(d6 > 0){ reasons.push({label:'6時間で '+p.drop6.toFixed(1)+' hPa 低下', points:d6, drop:true}); dropPts += d6; }
+  const d3 = drop3Score(p.drop3); if(d3 > 0){ reasons.push({label:'3時間で '+p.drop3.toFixed(1)+' hPa 低下', points:d3, drop:true}); dropPts += d3; }
+  let s = Math.min(40, dropPts);
+  const lp = lowPressureScore(p.pressure); if(lp > 0){ reasons.push({label:'気圧が低い（'+Math.round(p.pressure)+' hPa）', points:lp}); s += lp; }
+  if(p.tempDiff >= 10){ reasons.push({label:'気温差が大きい（'+p.tempDiff.toFixed(0)+'℃）', points:4}); s += 4; }
+  else if(p.tempDiff >= 7){ reasons.push({label:'気温差がやや大きい（'+p.tempDiff.toFixed(0)+'℃）', points:2}); s += 2; }
+  const hs = humidityScore(p.humidity); if(hs > 0){ reasons.push({label:(p.humidity >= 80 ? '湿度が高い（' : '湿度が高め（')+Math.round(p.humidity)+'%）', points:hs}); s += hs; }
+  const wc = weatherCodeScore(p.codes); if(wc.pts > 0){ reasons.push({label:wc.label, points:wc.pts}); s += wc.pts; }
+  return { reasons, score: Math.min(60, s) };
+}
+let migArea = 'tokai';
+try{ migArea = localStorage.getItem('fam_mig_area') || 'tokai'; if(!MIG_AREAS.some(a=>a.k===migArea)) migArea = 'tokai'; }catch(e){}
+let MIGCUR = null;      // 現在表示中の地域の解析結果
+let migWxError = '';
+let migSqlNeeded = false, migProbed = false;
+async function fetchMigWx(areaKey){
+  // 1時間以内のキャッシュは再取得しない（単体版の方針を踏襲）
+  try{
+    const all = JSON.parse(localStorage.getItem('fam_migwx') || '{}');
+    const c = all[areaKey];
+    if(c && Date.now() - c.at < 3600 * 1000 && c.raw) return c.raw;
+  }catch(e){}
+  const area = MIG_AREAS.find(a=>a.k===areaKey) || MIG_AREAS[0];
+  const url = 'https://api.open-meteo.com/v1/forecast?latitude='+area.lat+'&longitude='+area.lon
+    + '&current=pressure_msl,temperature_2m,relative_humidity_2m,weather_code'
+    + '&hourly=pressure_msl,temperature_2m,relative_humidity_2m,weather_code'
+    + '&timezone=Asia%2FTokyo&past_days=1&forecast_days=3';
   const res = await fetch(url);
   if(!res.ok) throw new Error('weather fetch failed');
   const j = await res.json();
-  const times = j.hourly.time, ps = j.hourly.pressure_msl;
+  const raw = { times: j.hourly.time, pressure: j.hourly.pressure_msl, temp: j.hourly.temperature_2m,
+    hum: j.hourly.relative_humidity_2m, code: j.hourly.weather_code,
+    current: { pressure: j.current.pressure_msl, temp: j.current.temperature_2m, hum: j.current.relative_humidity_2m, code: j.current.weather_code },
+    fetchedAt: Date.now() };
+  try{
+    const all = JSON.parse(localStorage.getItem('fam_migwx') || '{}');
+    all[areaKey] = { at: Date.now(), raw };
+    localStorage.setItem('fam_migwx', JSON.stringify(all));
+  }catch(e){}
+  return raw;
+}
+function analyzeMigWx(areaKey, raw){
+  const times = raw.times, ps = raw.pressure;
   const nowMs = Date.now();
   let idx = 0, best = Infinity;
-  times.forEach((t,i)=>{ const d = Math.abs(new Date(t).getTime() - nowMs); if(d<best){ best=d; idx=i; } });
-  const at = n => ps[Math.max(0, Math.min(ps.length-1, idx+n))];
-  const cur = j.current.pressure_msl;
-  const drop3 = Math.max(0, at(-3) - cur);
-  const drop6 = Math.max(0, at(-6) - cur);
-  const past24 = Math.max(0, at(-24) - cur);
-  let futureMin = cur; for(let n=0;n<=24;n++) futureMin = Math.min(futureMin, at(n));
-  const future24 = Math.max(0, cur - futureMin);
-  const drop24 = Math.max(past24, future24);
-  MIGWX = { pressure: cur, temp: j.current.temperature_2m, drop3, drop6, drop24, futureMin };
-  return MIGWX;
-}
-function migWeatherScore(wx){
-  let s = Math.min(48, wx.drop24 * 7);
-  if(wx.pressure < 1010) s += Math.min(12, (1010 - wx.pressure) * 1.2);
-  return Math.round(Math.min(60, s));
-}
-function migLevel(score){
-  if(score < 20) return '低い';
-  if(score < 40) return 'やや低い';
-  if(score < 60) return 'ふつう';
-  if(score < 80) return 'やや高い';
-  return '高い';
+  times.forEach((t,i)=>{ const d = Math.abs(new Date(t).getTime() - nowMs); if(d < best){ best = d; idx = i; } });
+  const win = (from, to) => ps.slice(Math.max(0, from), Math.min(ps.length, to + 1));
+  const drops = { h3: maxDecline(win(idx - 3, idx)), h6: maxDecline(win(idx - 6, idx)), h24: maxDecline(win(idx - 24, idx)) };
+  const tStr = todayStr(), tmStr = dstr(addDays(new Date(), 1));
+  const todayIdx = times.map((t,i)=>t.startsWith(tStr) ? i : -1).filter(i=>i >= 0);
+  const tmIdx = times.map((t,i)=>t.startsWith(tmStr) ? i : -1).filter(i=>i >= 0);
+  const todayTemps = todayIdx.map(i=>raw.temp[i]);
+  const tempDiff = todayTemps.length ? Math.max(...todayTemps) - Math.min(...todayTemps) : 0;
+  const wb = migWeatherBreakdown({ drop3: drops.h3, drop6: drops.h6, drop24: drops.h24,
+    pressure: raw.current.pressure, humidity: raw.current.hum, tempDiff, codes: todayIdx.map(i=>raw.code[i]) });
+  // 明日の見通し（天気のみ。60点満点を100点換算してレベル判定）
+  let tomorrow = null;
+  if(tmIdx.length){
+    const tmPs = tmIdx.map(i=>ps[i]);
+    let maxD6 = 0;
+    for(let s = 0; s + 6 < tmPs.length; s++) maxD6 = Math.max(maxD6, maxDecline(tmPs.slice(s, s + 7)));
+    maxD6 = Math.round(maxD6 * 10) / 10;
+    const minP = Math.min(...tmPs);
+    const noonI = tmIdx[Math.min(tmIdx.length - 1, 12)];
+    const tmHum = Math.max(...tmIdx.map(i=>raw.hum[i]));
+    const tmTemps = tmIdx.map(i=>raw.temp[i]);
+    const twb = migWeatherBreakdown({ drop3: 0, drop6: maxD6, drop24: 0, pressure: minP, humidity: tmHum,
+      tempDiff: Math.max(...tmTemps) - Math.min(...tmTemps), codes: tmIdx.map(i=>raw.code[i]) });
+    tomorrow = { levelLabel: migLevelFor(Math.round(twb.score / 60 * 100)), maxDrop6: maxD6, minPressure: Math.round(minP * 10) / 10,
+      weatherLabel: wxLabel(raw.code[noonI]), weatherScore: twb.score };
+  }
+  const series = [];
+  for(let i = idx - 24; i <= idx + 24; i++){
+    if(i < 0 || i >= times.length) continue;
+    const t = times[i];
+    series.push({ label: (Number(t.slice(5,7)))+'/'+(Number(t.slice(8,10)))+' '+t.slice(11,13)+'時', pressure: ps[i], isNow: i === idx });
+  }
+  return { area: areaKey, current: { pressure: raw.current.pressure, temp: raw.current.temp, humidity: raw.current.hum, weatherLabel: wxLabel(raw.current.code) },
+    drops, series, reasons: wb.reasons, weatherScore: wb.score, tomorrow, fetchedAt: raw.fetchedAt };
 }
 async function loadMigraineWeather(){
-  const el = $('migWx'); if(!el) return;
+  if(!migProbed){
+    migProbed = true;
+    const probe = await sb.from('fam_migraine_logs').select('factors').limit(1);
+    if(probe.error) migSqlNeeded = true;
+  }
   try{
-    const wx = await fetchPressure();
-    el.innerHTML = '🌡️ 現在の気圧 <b>'+wx.pressure.toFixed(1)+' hPa</b>（東海市周辺）<br>'
-      + '<span class="sub">気圧の低下: 3時間 '+wx.drop3.toFixed(1)+' hPa ／ 6時間 '+wx.drop6.toFixed(1)+' hPa ／ 24時間最大 '+wx.drop24.toFixed(1)+' hPa'
-      + '<br>天気分のスコア（60点中）: <b>'+migWeatherScore(wx)+'点</b></span>';
-  }catch(e){ console.error(e); el.textContent = '天気データを取得できませんでした（通信状態を確認してください）。体調チェックだけでも保存できます。'; }
+    const raw = await fetchMigWx(migArea);
+    MIGCUR = analyzeMigWx(migArea, raw);
+    migWxError = '';
+  }catch(e){
+    console.error(e);
+    migWxError = '天気データを取得できませんでした（通信状態を確認してください）。体調チェックだけでも保存できます。';
+    // キャッシュがあればそれで表示を続ける
+    try{
+      const all = JSON.parse(localStorage.getItem('fam_migwx') || '{}');
+      if(all[migArea] && all[migArea].raw) MIGCUR = analyzeMigWx(migArea, all[migArea].raw);
+    }catch(e2){}
+  }
+  if(tab === 'migraine') draw();
+}
+function migSetArea(k){ migArea = k; try{ localStorage.setItem('fam_mig_area', k); }catch(e){} MIGCUR = null; draw(); loadMigraineWeather(); }
+// 既存（旧形式）の行から体調要因を復元する。factors 列がある行はそれを使う
+function migFactorsOf(row){
+  if(!row) return [];
+  if(Array.isArray(row.factors)) return row.factors.filter(k=>migFactorOf(k));
+  const f = [];
+  if(row.sleep === 'bad') f.push('sleep_short');
+  if(row.stress === 'high') f.push('stress');
+  if(row.stiffness === 'some' || row.stiffness === 'high') f.push('neck');
+  return f;
+}
+function migInitForm(mid){
+  const t = todayStr();
+  const row = MIGLOGS.find(x=>x.member_id===mid && x.log_date===t);
+  migForm = { factors: migFactorsOf(row), head: !!(row && row.headache),
+    sev: row && row.severity != null ? String(row.severity) : '',
+    med: !!(row && row.took_medicine), memo: row && row.memo ? row.memo : '' };
+  migFormFor = mid + '@' + t;
+}
+function migAdvice(a, pScore, total){
+  const adv = [];
+  if(a && a.reasons.some(r=>r.drop)) adv.push('気圧が下がっている時間帯は、耳のマッサージや温かい飲み物で血流を助けて。');
+  if(total >= 60) adv.push('今日はリスクが高めです。大事な予定は前倒しし、つらくなる前に早めの休息を。薬は早めに飲むのが効果的です。');
+  if(pScore >= 15) adv.push('体調の負担が重なっています。睡眠・水分・休息を意識して、無理のない予定にしましょう。');
+  else if(pScore > 0) adv.push('チェックのついた項目を1つでも解消すると、リスクは下がります。');
+  if(!adv.length) adv.push('今日は穏やかな条件です。いつも通りに過ごせそうです。');
+  return adv;
+}
+function migChartSvg(series){
+  if(!series || series.length < 2) return '';
+  const W = 320, H = 100, PL = 4, PR = 4, PT = 14, PB = 6;
+  const vals = series.map(s=>s.pressure);
+  let mn = Math.min(...vals), mx = Math.max(...vals);
+  if(mx - mn < 4){ const c = (mx + mn) / 2; mx = c + 2; mn = c - 2; }
+  const X = i => PL + (W - PL - PR) * i / (series.length - 1);
+  const Y = v => PT + (H - PT - PB) * (mx - v) / (mx - mn);
+  const pts = series.map((s,i)=>X(i).toFixed(1)+','+Y(s.pressure).toFixed(1)).join(' ');
+  const nowI = series.findIndex(s=>s.isNow);
+  let g = '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;display:block" role="img" aria-label="気圧グラフ">'
+    + '<text x="'+PL+'" y="10" font-size="9" fill="#6b7a67">最高 '+mx.toFixed(0)+' hPa</text>'
+    + '<text x="'+(W - PR)+'" y="10" font-size="9" fill="#6b7a67" text-anchor="end">最低 '+mn.toFixed(0)+' hPa</text>'
+    + '<polyline points="'+pts+'" fill="none" stroke="#2f9e44" stroke-width="2" stroke-linejoin="round"/>';
+  if(nowI >= 0) g += '<line x1="'+X(nowI)+'" y1="'+PT+'" x2="'+X(nowI)+'" y2="'+(H - PB)+'" stroke="#f08c00" stroke-width="1.5" stroke-dasharray="3 3"/>'
+    + '<circle cx="'+X(nowI)+'" cy="'+Y(series[nowI].pressure)+'" r="3.5" fill="#f08c00"/>';
+  return g + '</svg>'
+    + '<div class="row" style="justify-content:space-between"><span class="sub">'+esc(series[0].label)+'</span><span class="sub" style="color:var(--warn);font-weight:700">現在</span><span class="sub">'+esc(series[series.length-1].label)+'</span></div>';
+}
+function migBar(label, score, max, color){
+  const pct = Math.max(0, Math.min(100, score / max * 100));
+  return '<div style="margin:8px 0"><div class="row" style="justify-content:space-between"><span>'+label+'</span><b>'+score+'点</b><span class="sub">／ '+max+'点</span></div>'
+    + '<div style="height:12px;background:#eef4ea;border:2px solid var(--line);border-radius:999px;overflow:hidden"><div style="height:100%;width:'+pct+'%;background:'+color+'"></div></div></div>';
 }
 function viewMigraine(){
   const mid = migMember || MID;
   const t = todayStr();
-  const mine = MIGLOGS.filter(x=>x.member_id===mid).slice(-14).reverse();
-  const todayLog = MIGLOGS.find(x=>x.member_id===mid && x.log_date===t);
-  // 入力中の体調チェックは再描画で消えないよう保持する。メンバーを切り替えたら、その人の今日の記録から初期化する
-  if(!migForm || migFormFor !== mid){
-    migForm = { sleep:'good', stress:'none', stiff:'none', head: !!(todayLog && todayLog.headache) };
-    migFormFor = mid;
-  }
+  if(!migForm || migFormFor !== mid + '@' + t) migInitForm(mid);
   const f = migForm;
-  let h = '<h2 style="margin:10px 0 2px">🌦️ 偏頭痛チェック</h2><p class="sub">東海市周辺の気圧（Open-Meteo）と体調チェックからリスクを推定します。医療診断ではありません。</p>';
-  h += '<div class="box"><label style="margin-top:0">だれの記録？</label><select onchange="migMember=this.value;draw()">'+memberOptions(mid)+'</select>'
-    + '<p id="migWx" style="margin:10px 0 0">🌡️ 気圧データを取得中…</p></div>';
-  h += '<div class="box"><b>📝 今日の体調チェック</b>'
-    + '<label>睡眠</label><select id="mg_sleep" onchange="migForm.sleep=this.value">'+opt('good',f.sleep,'よく寝た')+opt('ok',f.sleep,'ふつう')+opt('bad',f.sleep,'睡眠不足')+'</select>'
-    + '<label>ストレス</label><select id="mg_stress" onchange="migForm.stress=this.value">'+opt('none',f.stress,'なし')+opt('some',f.stress,'少しある')+opt('high',f.stress,'強い')+'</select>'
-    + '<label>肩こり・首こり</label><select id="mg_stiff" onchange="migForm.stiff=this.value">'+opt('none',f.stiff,'なし')+opt('some',f.stiff,'ある')+opt('high',f.stiff,'強い')+'</select>'
-    + '<label style="font-weight:400"><input type="checkbox" id="mg_head" style="width:auto" onchange="migForm.head=this.checked" '+(f.head?'checked':'')+'> 今日、頭痛が起きた</label>'
-    + '<div class="row" style="margin-top:10px"><button onclick="saveMigraine()" style="flex:1">判定して保存</button></div>'
-    + (todayLog?'<p class="sub">今日の結果: リスク <b>'+esc(todayLog.risk_level)+'</b>（'+todayLog.risk_score+'点）</p>':'')
-    + '</div>';
-  if(mine.length){
-    h += '<div class="box"><b>📖 履歴（'+esc(memberName(mid))+'）</b>'
-      + mine.map(x=>'<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding:7px 0"><span>'+fmtDate(x.log_date)+'</span><span><b>'+esc(x.risk_level)+'</b> '+x.risk_score+'点'+(x.pressure?' <span class="sub">'+Number(x.pressure).toFixed(0)+'hPa</span>':'')+'</span><span>'+(x.headache?'<span style="color:var(--dg)">頭痛あり</span>':'<span class="sub">頭痛なし</span>')+'</span></div>').join('') + '</div>';
+  const a = MIGCUR && MIGCUR.area === migArea ? MIGCUR : null;
+  const pScore = migPersonalScore(f.factors);
+  const wScore = a ? a.weatherScore : 0;
+  const total = Math.min(100, wScore + pScore);
+  const level = migLevelFor(total);
+  const mine = MIGLOGS.filter(x=>x.member_id===mid).slice().reverse();
+  let h = '<h2 style="margin:10px 0 2px">🌦️ 偏頭痛チェック</h2><p class="sub">天気・気圧（60点）と今日の体調（40点）から、偏頭痛の出やすさを推定します。病気の診断ではありません。</p>';
+  if(migSqlNeeded) h += '<div class="box" style="border-color:var(--warn);background:#fff8ec"><b>⚠️ 拡張用のSQLが未実行です</b><p class="sub" style="margin:6px 0 0">体調チェック10項目・強さ・薬・メモを保存するには、SupabaseのSQL Editorで migraine-tables.sql を1回実行してください（今のままでも、リスクと頭痛の有無は従来どおり保存されます）。</p></div>';
+  h += '<div class="box"><label style="margin-top:0">だれの記録？</label><select onchange="migMember=this.value;migForm=null;draw()">'+memberOptions(mid)+'</select>'
+    + '<label>地域</label><div class="row">'
+    + MIG_AREAS.map(ar=>'<button class="chip'+(migArea===ar.k?' on':'')+'" onclick="migSetArea(\''+ar.k+'\')">'+ar.label+'</button>').join('')
+    + '</div></div>';
+  // ---- 今日のリスク（現在の情報） ----
+  h += '<div class="box"><b>📊 今日のリスク</b>';
+  if(migWxError && !a) h += '<p class="sub" style="margin-top:8px">'+esc(migWxError)+'</p>';
+  else if(!a) h += '<p class="sub" style="margin-top:8px">🌡️ 気圧データを取得中…</p>';
+  else {
+    const col = migLevelColor(level);
+    h += '<div class="row" style="margin-top:6px;align-items:baseline"><span style="font-size:1.7rem;font-weight:900;color:'+col+'">'+level+'</span><span><b style="font-size:1.25rem">'+total+'点</b> <span class="sub">／ 100点</span></span></div>'
+      + '<div style="height:14px;background:#eef4ea;border:2px solid var(--line);border-radius:999px;overflow:hidden;margin:6px 0 2px"><div style="height:100%;width:'+total+'%;background:'+col+'"></div></div>'
+      + migBar('🌦️ 天気・気圧', wScore, 60, '#4dabf7')
+      + migBar('📝 今日の体調', pScore, 40, '#9775fa')
+      + '<p style="margin:10px 0 0">現在の気圧 <b>'+a.current.pressure.toFixed(1)+' hPa</b>（'+esc((MIG_AREAS.find(x=>x.k===migArea)||{}).label||'')+'）<br>'
+      + '<span class="sub">天気: '+esc(a.current.weatherLabel)+' ／ 気温 '+a.current.temp.toFixed(0)+'℃ ／ 湿度 '+Math.round(a.current.humidity)+'%'
+      + '<br>気圧の低下: 3時間 '+a.drops.h3.toFixed(1)+' hPa ／ 6時間 '+a.drops.h6.toFixed(1)+' hPa ／ 24時間 '+a.drops.h24.toFixed(1)+' hPa'
+      + '<br>出典: Open-Meteo ／ 取得: '+new Date(a.fetchedAt).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'})+'</span></p>';
   }
+  h += '</div>';
+  // ---- 気圧の動き ----
+  if(a) h += '<div class="box"><b>📈 気圧の動き（前後24時間）</b><div style="margin-top:8px">'+migChartSvg(a.series)+'</div></div>';
+  // ---- 判定の内訳 ----
+  if(a){
+    const pReasons = f.factors.map(k=>migFactorOf(k)).filter(Boolean).map(fc=>({label:fc.label, points:fc.pts}));
+    const all = a.reasons.concat(pReasons);
+    h += '<div class="box"><b>🔍 判定の内訳</b>';
+    if(all.length) h += all.map(r=>'<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding:7px 0"><span>'+esc(r.label)+'</span><b>+'+r.points+'点</b></div>').join('');
+    else h += '<p class="sub">特に大きな要因はありません。</p>';
+    h += '</div>';
+    // ---- 明日の見通し ----
+    if(a.tomorrow){
+      const tm = a.tomorrow;
+      h += '<div class="box"><b>🔮 明日の見通し（天気のみ）</b>'
+        + '<div class="row" style="margin-top:6px;align-items:baseline"><span style="font-size:1.35rem;font-weight:900;color:'+migLevelColor(tm.levelLabel)+'">'+tm.levelLabel+'</span><span class="sub">天気スコア '+tm.weatherScore+'点 ／ 60点</span></div>'
+        + '<p class="sub" style="margin:6px 0 0">天気: '+esc(tm.weatherLabel)+' ／ 最低気圧 '+tm.minPressure.toFixed(1)+' hPa ／ 6時間の最大低下 '+tm.maxDrop6.toFixed(1)+' hPa</p></div>';
+    }
+  }
+  // ---- 今日の体調チェック（入力） ----
+  h += '<div class="box"><b>📝 今日の体調チェック</b><p class="sub" style="margin:4px 0 8px">当てはまるものをタップ（タップで保存され、リスクが再計算されます）</p><div class="row">'
+    + MIG_FACTORS.map(fc=>'<button class="chip'+(f.factors.includes(fc.k)?' on':'')+'" onclick="migToggleFactor(\''+fc.k+'\')">'+fc.label+' <span class="sub" style="color:inherit">'+fc.pts+'点</span></button>').join('')
+    + '</div></div>';
+  // ---- 今日の過ごし方 ----
+  h += '<div class="box"><b>💡 今日の過ごし方</b>' + migAdvice(a, pScore, total).map(x=>'<p style="margin:6px 0 0">'+esc(x)+'</p>').join('') + '</div>';
+  // ---- 今日の記録 ----
+  h += '<div class="box"><b>🗒️ 今日の記録</b>'
+    + '<label style="font-weight:400"><input type="checkbox" id="mg_head" style="width:auto" onchange="migForm.head=this.checked" '+(f.head?'checked':'')+'> 今日、頭痛が起きた</label>'
+    + '<label>頭痛の強さ（0〜10）</label><select id="mg_sev" onchange="migForm.sev=this.value"><option value="">未選択</option>'
+    + Array.from({length:11},(_,i)=>'<option value="'+i+'"'+(f.sev===String(i)?' selected':'')+'>'+i+'</option>').join('') + '</select>'
+    + '<label style="font-weight:400"><input type="checkbox" id="mg_med" style="width:auto" onchange="migForm.med=this.checked" '+(f.med?'checked':'')+'> 薬を飲んだ</label>'
+    + '<label>メモ</label><input id="mg_memo" placeholder="例: 夕方からズキズキ" value="'+esc(f.memo)+'" oninput="migForm.memo=this.value">'
+    + '<div class="row" style="margin-top:12px"><button onclick="migSaveLog()" style="flex:1">記録を保存</button></div></div>';
+  // ---- 履歴と統計 ----
+  if(mine.length){
+    const head = mine.filter(x=>x.headache);
+    const withSev = mine.filter(x=>x.severity != null);
+    const avgSev = withSev.length ? (withSev.reduce((s,x)=>s + Number(x.severity), 0) / withSev.length) : null;
+    const hd = head.filter(x=>x.drop24 != null), cd = mine.filter(x=>!x.headache && x.drop24 != null);
+    const avgD = arr => arr.length ? (arr.reduce((s,x)=>s + Number(x.drop24), 0) / arr.length) : null;
+    const aHd = avgD(hd), aCd = avgD(cd);
+    let stat = '記録 '+mine.length+'日 ／ 頭痛 '+head.length+'日';
+    if(avgSev != null) stat += ' ／ 平均の強さ '+avgSev.toFixed(1);
+    if(aHd != null && aCd != null) stat += '<br>気圧低下の平均: 頭痛の日 '+aHd.toFixed(1)+' hPa ／ 頭痛なしの日 '+aCd.toFixed(1)+' hPa';
+    h += '<div class="box"><b>📖 これまでの記録（'+esc(memberName(mid))+'）</b><p class="sub" style="margin:6px 0 0">'+stat+'</p>'
+      + mine.slice(0, 14).map(x=>{
+          const fs = migFactorsOf(x).map(k=>(migFactorOf(k)||{}).label).filter(Boolean);
+          return '<div style="border-top:1px solid var(--line);padding:7px 0"><div class="row" style="justify-content:space-between"><span>'+fmtDate(x.log_date)+'</span><span><b>'+esc(x.risk_level)+'</b> '+x.risk_score+'点'+(x.pressure?' <span class="sub">'+Number(x.pressure).toFixed(0)+'hPa</span>':'')+'</span><span>'+(x.headache?'<span style="color:var(--dg)">頭痛あり</span>'+(x.severity != null?' <span class="sub">強さ'+x.severity+'</span>':''):'<span class="sub">頭痛なし</span>')+'</span></div>'
+            + (fs.length?'<div class="sub">'+fs.join('・')+'</div>':'')
+            + (x.memo?'<div class="sub">📝 '+esc(x.memo)+'</div>':'') + '</div>';
+        }).join('') + '</div>';
+  }
+  h += '<p class="sub">※ この判定は気圧と体調からの目安で、病気の診断ではありません。つらい症状が続くときは医療機関に相談してください。</p>';
   return h;
 }
-async function saveMigraine(){
+async function saveMigraineRow(){
   const mid = migMember || MID;
-  let wx = null, wScore = 0;
-  try{ wx = await fetchPressure(); wScore = migWeatherScore(wx); }catch(e){ console.warn(e); }
-  // 保存時は画面に表示されている値を正とする（migFormは再描画で消えないための控え）
-  const mf = migForm || {};
-  const sleep = $('mg_sleep') ? $('mg_sleep').value : mf.sleep;
-  const stress = $('mg_stress') ? $('mg_stress').value : mf.stress;
-  const stiff = $('mg_stiff') ? $('mg_stiff').value : mf.stiff;
-  const head = $('mg_head') ? $('mg_head').checked : mf.head;
-  let cScore = 0;
-  cScore += sleep==='ok'?8 : sleep==='bad'?16 : 0;
-  cScore += stress==='some'?6 : stress==='high'?12 : 0;
-  cScore += stiff==='some'?6 : stiff==='high'?12 : 0;
-  const score = Math.min(100, wScore + cScore);
-  const row = { household_id:HID, member_id:mid, log_date:todayStr(), risk_score:score, risk_level:migLevel(score),
-    pressure: wx?wx.pressure:null, drop24: wx?wx.drop24:null, sleep, stress, stiffness:stiff,
-    headache: head, updated_at:new Date().toISOString() };
-  const r = await sb.from('fam_migraine_logs').upsert(row, {onConflict:'member_id,log_date'});
-  if(r.error){ console.error(r.error); toast('保存に失敗しました'); return; }
-  toast('今日のリスクは「'+migLevel(score)+'」（'+score+'点）でした'); await loadAll();
+  const a = MIGCUR && MIGCUR.area === migArea ? MIGCUR : null;
+  const f = migForm || { factors: [], head: false, sev: '', med: false, memo: '' };
+  const total = Math.min(100, (a ? a.weatherScore : 0) + migPersonalScore(f.factors));
+  const row = { household_id: HID, member_id: mid, log_date: todayStr(),
+    risk_score: total, risk_level: migLevelFor(total),
+    pressure: a ? a.current.pressure : null, drop24: a ? a.drops.h24 : null,
+    sleep: f.factors.includes('sleep_short') ? 'bad' : (f.factors.includes('sleep_bad') ? 'ok' : 'good'),
+    stress: f.factors.includes('stress') ? 'high' : 'none',
+    stiffness: f.factors.includes('neck') ? 'high' : 'none',
+    headache: !!f.head, updated_at: new Date().toISOString(),
+    factors: f.factors.slice(),
+    severity: f.head && f.sev !== '' ? Number(f.sev) : null,
+    took_medicine: !!f.med, memo: f.memo || '', area: migArea };
+  let r = await sb.from('fam_migraine_logs').upsert(row, {onConflict: 'member_id,log_date'});
+  if(r.error){
+    // 追加SQL（migraine-tables.sql）未実行の間は従来の列だけで保存し、記録自体は残す
+    migSqlNeeded = true;
+    const legacy = Object.assign({}, row);
+    delete legacy.factors; delete legacy.severity; delete legacy.took_medicine; delete legacy.memo; delete legacy.area;
+    r = await sb.from('fam_migraine_logs').upsert(legacy, {onConflict: 'member_id,log_date'});
+    if(r.error){ console.error(r.error); toast('保存に失敗しました'); return false; }
+  }
+  await loadAll();
+  return true;
+}
+async function migToggleFactor(k){
+  const mid = migMember || MID;
+  if(!migForm || migFormFor !== mid + '@' + todayStr()) migInitForm(mid);
+  const i = migForm.factors.indexOf(k);
+  if(i >= 0) migForm.factors.splice(i, 1); else migForm.factors.push(k);
+  draw(); // 先に表示へ反映し、保存は裏で進める
+  await saveMigraineRow();
+}
+async function migSaveLog(){
+  // 保存時は画面に表示されている値を正とする
+  if($('mg_head')) migForm.head = $('mg_head').checked;
+  if($('mg_sev')) migForm.sev = $('mg_sev').value;
+  if($('mg_med')) migForm.med = $('mg_med').checked;
+  if($('mg_memo')) migForm.memo = $('mg_memo').value;
+  if(await saveMigraineRow()) toast('記録を保存しました');
 }
 
 // ============================================================
