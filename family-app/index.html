@@ -715,11 +715,8 @@ function foodRegDate(f){
   if(f.created_at) return fmtDate(String(f.created_at).slice(0, 10));
   return f.bought_on ? fmtDate(f.bought_on) : '';
 }
-// 「使った」「捨てた」：確認して行ごと削除する（残量・履歴を持たないシンプル方式）
+// 「使った」「捨てた」：確認なしで行ごと削除する（残量・履歴を持たないシンプル方式）
 async function foodDelete(id, kind){
-  const f = FOODS.find(x=>x.id===id);
-  const name = f ? f.name : 'この食材';
-  if(!confirm(kind==='used' ? '「'+name+'」を使いましたか？\nリストから削除します。' : '「'+name+'」を捨てますか？\nリストから削除します。')) return;
   const r = await sb.from('fam_foods').delete().eq('id', id).eq('household_id', HID);
   if(r.error){ console.error(r.error); toast('削除に失敗しました'); return; }
   toast(kind==='used' ? '使いました 🎉' : '記録しました');
