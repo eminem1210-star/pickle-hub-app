@@ -190,6 +190,8 @@ const MORE_TILES = [
   ['migraine','🌦️','偏頭痛チェック','気圧と体調でリスク判定'],
   ['english','🔤','英語学習','ABCと単語・クイズの進み具合'],
   ['receipts','🧾','レシート','写真で撮ると自動で記録'],
+  ['items','🔍','さがす','物の置き場所を家族で共有'],
+  ['moods','🌤️','気分天気','今日の気分を天気で共有'],
 ];
 const ITEM_CATS = ['書類・お金','衣類','キッチン','洗面・お風呂','子ども用品','薬・衛生','文具・工具','電気・ケーブル','季節もの','その他'];
 const FOOD_CATS = ['野菜・果物','肉・魚','乳製品・卵','パン・麺・ごはん','惣菜・加工品','飲み物','調味料・その他'];
@@ -432,6 +434,16 @@ function viewBoard(){
   } else h += '<p class="sub">メンバーがいません</p>';
   h += '<div class="row" style="margin-top:8px"><button class="g" onclick="goTab(\'brush\')">歯磨きをはじめる</button></div></div>';
 
+  h += '<div class="box"><b>🌤️ 今日の気分天気</b>';
+  if(MEMBERS.length){
+    h += MEMBERS.map(m=>{
+      const cur = moodToday(m.id);
+      return '<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding:7px 0"><span><b>'+esc(m.name)+'</b></span>'
+        +'<span>'+(cur ? moodOf(cur.mood).e+' '+moodOf(cur.mood).l+(cur.note?'　<span class="sub">'+esc(cur.note)+'</span>':'') : '<span class="sub">まだ未入力</span>')+'</span></div>';
+    }).join('');
+  } else h += '<p class="sub">メンバーがいません</p>';
+  h += '<div class="row" style="margin-top:8px"><button class="g" onclick="goTab(\'moods\')">気分を入力する</button></div></div>';
+
   h += '<div class="box"><b>🌦️ 今日の偏頭痛リスク</b>';
   if(todayMig.length){
     h += todayMig.map(x=>'<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding:7px 0"><span><b>'+esc(memberName(x.member_id))+'</b></span><span>リスク <b>'+esc(x.risk_level)+'</b>（'+x.risk_score+'点）'+(x.headache?' <span style="color:var(--dg)">頭痛あり</span>':'')+'</span></div>').join('');
@@ -454,6 +466,12 @@ function viewBoard(){
     return p && (p.learned||[]).length ? '<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding:7px 0"><span><b>'+esc(m.name)+'</b></span><span>おぼえた '+(p.learned||[]).length+'語　⭐'+(p.stars||0)+'</span></div>' : '';
   }).join('');
   if(engSummary) h += '<div class="box"><b>🔤 英語学習の進み具合</b>'+engSummary+'</div>';
+
+  if(ITEMS.length){
+    h += '<div class="box"><b>🔍 どこだっけメモ（最近の投稿）</b>'
+      + ITEMS.slice(0,5).map(it=>'<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding:7px 0"><span><b>'+esc(it.name)+'</b></span><span class="sub">📍 '+esc(it.place||'場所未登録')+'</span></div>').join('')
+      + '<div class="row" style="margin-top:8px"><button class="g" onclick="goTab(\'items\')">さがすを開く</button></div></div>';
+  }
 
   return h;
 }
