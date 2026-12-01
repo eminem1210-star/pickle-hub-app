@@ -57,6 +57,36 @@ details.more summary{font-weight:800;cursor:pointer;padding:8px 0}
 .wordcard{border:2px solid var(--line);border-radius:var(--radius);background:#fff;padding:12px;text-align:center}
 .wordcard.learned{border-color:var(--ac);background:#e7f6ea}
 .letterbtn{font-size:1.3rem;font-weight:900;background:#fff;color:var(--ink);border:2px solid var(--line);border-radius:12px;padding:12px 4px;min-height:56px}
+/* インビザライン */
+.inv-big{font-size:2.3rem;font-weight:900;line-height:1.15}
+.inv-big .of{font-size:1rem;color:var(--sub);font-weight:700}
+.inv-count{font-size:1.55rem;font-weight:900;color:var(--warn);line-height:1.35}
+.inv-count.over{color:var(--dg)}
+.inv-bar{height:14px;background:#eef4ea;border:2px solid var(--line);border-radius:999px;overflow:hidden}
+.inv-bar>div{height:100%;background:linear-gradient(90deg,var(--ac),var(--ac2));transition:width .4s}
+.inv-dot{display:inline-block;width:15px;height:15px;border-radius:50%;margin:2px;background:#fff;border:2px solid var(--line)}
+.inv-dot.on{background:var(--ac);border-color:var(--ac)}
+.inv-map{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:8px}
+.inv-map .cell{position:relative;border:2px solid var(--line);border-radius:12px;text-align:center;padding:10px 0;font-size:1.05rem;font-weight:800;color:var(--sub);background:#fff;cursor:pointer}
+.inv-map .cell.done{color:var(--ac);border-color:var(--ac);background:#e7f6ea}
+.inv-map .cell.now{background:var(--warn);border-color:var(--warn);color:#fff}
+.inv-map .cell.sel{outline:3px solid var(--ac2);outline-offset:1px}
+.inv-map .cell .cnt{position:absolute;top:2px;right:4px;background:var(--ac2);color:var(--ink);border-radius:999px;font-size:.62rem;padding:1px 6px;font-weight:800}
+.inv-strip{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 10px;-webkit-overflow-scrolling:touch}
+.inv-strip figure{margin:0;flex:0 0 132px;background:#fff;border:2px solid var(--line);border-radius:12px;overflow:hidden}
+.inv-strip img,.inv-cmp img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
+.inv-strip figcaption{font-size:.72rem;color:var(--sub);padding:6px 8px;line-height:1.5}
+.inv-strip figcaption b{color:var(--ink);font-size:.85rem}
+.inv-cmp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.inv-cmp figure{margin:0;background:#fff;border:2px solid var(--line);border-radius:12px;overflow:hidden}
+.inv-cmp figcaption{font-size:.78rem;color:var(--sub);padding:6px 8px;text-align:center}
+.inv-rules{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.inv-rule{border:2px solid var(--line);border-radius:12px;padding:10px;font-size:.85rem;line-height:1.55;background:#fbfdf9}
+.inv-rule .ico{font-size:1.35rem;display:block;margin-bottom:2px}
+.inv-rule b{display:block;font-size:.92rem;margin-bottom:2px}
+.inv-hist{list-style:none;margin:8px 0 0;padding:0}
+.inv-hist li{border-top:1px solid var(--line);padding:8px 2px;display:flex;justify-content:space-between;gap:8px}
+.inv-hist li:first-child{border-top:none}
 </style>
 </head>
 <body>
@@ -146,6 +176,7 @@ const MORE_TILES = [
   ['brush','🪥','歯磨き記録','カメラガイド付き・朝と夜の記録'],
   ['migraine','🌦️','偏頭痛チェック','気圧と体調でリスク判定'],
   ['english','🔤','英語学習','ABCと単語・クイズの進み具合'],
+  ['invisalign','🦷','インビザライン','交換カウントダウンと毎日の写真'],
   ['items','🔍','どこだっけメモ','物の置き場所を検索'],
   ['foods','🧊','冷蔵庫つかいきり','賞味期限が近い順に表示'],
   ['moods','🌤️','家族の気分天気','今日の気分を天気で共有'],
@@ -289,7 +320,7 @@ async function doCreateFamily(){
 async function loadAll(){
   const since7 = dstr(addDays(new Date(), -6));
   const since31 = dstr(addDays(new Date(), -30));
-  const [m,i,f,mo,b,mg,en] = await Promise.all([
+  const [m,i,f,mo,b,mg,en,ivs,ivh] = await Promise.all([
     sb.from('fam_members').select('*').eq('household_id', HID).order('created_at'),
     sb.from('fam_items').select('*').eq('household_id', HID).order('updated_at', {ascending:false}),
     sb.from('fam_foods').select('*').eq('household_id', HID).order('expiry_on'),
@@ -297,6 +328,8 @@ async function loadAll(){
     sb.from('fam_brushing').select('*').eq('household_id', HID).gte('brush_date', since31).order('brush_date'),
     sb.from('fam_migraine_logs').select('*').eq('household_id', HID).gte('log_date', since31).order('log_date'),
     sb.from('fam_english_progress').select('*').eq('household_id', HID),
+    sb.from('fam_inv_state').select('*').eq('household_id', HID).maybeSingle(),
+    sb.from('fam_inv_history').select('*').eq('household_id', HID).order('created_at', {ascending:false}),
   ]);
   // 1つのテーブルが読めなくても他の画面まで真っ白にしないよう、テーブルごとに取り込む
   const failed = [];
@@ -307,6 +340,10 @@ async function loadAll(){
   if(!b.error) BRUSH=b.data||[]; else { console.error(b.error); failed.push('歯磨き'); }
   if(!mg.error) MIGLOGS=mg.data||[]; else { console.error(mg.error); failed.push('偏頭痛'); }
   if(!en.error) ENGPROG=en.data||[]; else { console.error(en.error); failed.push('英語'); }
+  // インビザラインはテーブル未作成（SQL未実行）の間は静かに未設定扱いにし、他の画面に影響させない
+  if(!ivs.error){ INV = ivs.data || null; invTablesReady = true; } else { console.error(ivs.error); INV = null; invTablesReady = false; }
+  if(!ivh.error) INVHIST = ivh.data || []; else { console.error(ivh.error); INVHIST = []; }
+  if(invPhotosFor && invPhotosFor !== HID){ INVPHOTOS = []; invPhotosFor = ''; }
   if(failed.length) toast('一部の読み込みに失敗しました（'+failed.join('・')+'）。時間をおいて開き直してください');
   if(!brushMember && MEMBERS.length) brushMember = MEMBERS[0].id;
   if(!migMember) migMember = MID;
@@ -318,7 +355,7 @@ async function loadAll(){
 // 描画の枠組み
 // ============================================================
 function renderTabs(){
-  const active = ['brush','migraine','english'].includes(tab) ? 'more' : tab;
+  const active = ['brush','migraine','english','invisalign'].includes(tab) ? 'more' : tab;
   $('tabBar').innerHTML = TABS.map(([k,e,l]) =>
     '<button class="'+(active===k?'on':'')+'" onclick="goTab(\''+k+'\')"><span class="ni">'+e+'</span>'+l+'</button>'
   ).join('');
@@ -334,6 +371,7 @@ function draw(){
   else if(tab==='brush') root.innerHTML = viewBrush();
   else if(tab==='migraine'){ root.innerHTML = viewMigraine(); loadMigraineWeather(); }
   else if(tab==='english') root.innerHTML = viewEnglish();
+  else if(tab==='invisalign'){ root.innerHTML = viewInvisalign(); invAfterRender(); }
 }
 function memberName(id){ const m=MEMBERS.find(x=>x.id===id); return m?m.name:'?'; }
 function memberOptions(sel){ return MEMBERS.map(m=>'<option value="'+m.id+'"'+(m.id===sel?' selected':'')+'>'+esc(m.name)+'</option>').join(''); }
@@ -395,6 +433,17 @@ function viewBoard(){
     h += todayMig.map(x=>'<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding:7px 0"><span><b>'+esc(memberName(x.member_id))+'</b></span><span>リスク <b>'+esc(x.risk_level)+'</b>（'+x.risk_score+'点）'+(x.headache?' <span style="color:var(--dg)">頭痛あり</span>':'')+'</span></div>').join('');
   } else h += '<p class="sub">今日のチェックはまだありません</p>';
   h += '<div class="row" style="margin-top:8px"><button class="g" onclick="goTab(\'migraine\')">今日のチェックをする</button></div></div>';
+
+  if(INV){
+    const left = invDaysLeft();
+    const leftHtml = invIsGoal() ? '🎉 ゴール！'
+      : left > 0 ? '次の交換まで あと<b>'+left+'日</b>（'+fmtDate(INV.next_date)+'）'
+      : left === 0 ? '<b style="color:var(--dg)">今日が交換日！</b>'
+      : '<span style="color:var(--dg)">交換日を '+(-left)+'日 過ぎています</span>';
+    h += '<div class="box"><b>🦷 インビザライン</b>'
+      + '<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding:7px 0"><span><b>'+INV.current_no+'ばん</b> ／ 全'+INV.total_count+'ばん</span><span>'+leftHtml+'</span></div>'
+      + '<div class="row" style="margin-top:8px"><button class="g" onclick="goTab(\'invisalign\')">インビザラインを開く</button></div></div>';
+  }
 
   const engSummary = MEMBERS.map(m=>{
     const p = ENGPROG.find(x=>x.member_id===m.id);
@@ -958,6 +1007,370 @@ async function answerQuiz(choiceId){
   }
   draw();
 }
+
+// ============================================================
+// 7) インビザライン（交換カウントダウン＋毎日の写真）
+// テーブル: fam_inv_state / fam_inv_history / fam_inv_photos
+// 写真（base64）は重いので、モジュールを開いた時にだけ読み込む。
+// ============================================================
+let INV = null;            // fam_inv_state の行（なければ null = 未設定）
+let INVHIST = [];          // fam_inv_history（新しい順）
+let INVPHOTOS = [];        // fam_inv_photos（日付順）
+let invTablesReady = true; // fam_inv_ テーブルが無い（SQL未実行）間は false
+let invPhotosFor = '';     // 写真を読み込み済みの household_id
+let invCompare = false;
+let invCmpA = '', invCmpB = '';
+let invFilter = null;      // 番号マップで選んだ番号（その番号の写真だけ表示）
+
+// [INVLOGIC-START] 期間・日数計算（テスト対象）
+function invParseD(s){ return new Date(s+'T00:00:00'); }
+function invAddDays(s, n){ const d = invParseD(s); d.setDate(d.getDate()+n); return dstr(d); }
+function invDiffDays(a, b){ return Math.round((invParseD(b) - invParseD(a)) / 86400000); } // b - a（日数）
+function invFmtDate(s){ if(!s) return ''; const d = invParseD(s); return (d.getMonth()+1)+'月'+d.getDate()+'日（'+['日','月','火','水','木','金','土'][d.getDay()]+'）'; }
+function invDaysLeft(){ return invDiffDays(todayStr(), INV.next_date); }        // 次の交換まであと何日（過ぎたらマイナス）
+function invRemaining(){ return INV.total_count - INV.current_no; }            // あと何回交換するとゴールか
+function invIsGoal(){ return INV.current_no >= INV.total_count; }
+function invProgressPct(){ return Math.round(INV.current_no / INV.total_count * 100); }
+function invDayNumber(dateStr){ return invDiffDays(INV.start_date, dateStr) + 1; } // 開始からの通算日（○日目）
+// その日に付けていた番号：その日までに記録された交換から出す
+function invAlignerOn(dateStr){
+  let n = 1;
+  for(const e of INVHIST){ if(e.exchanged_on <= dateStr) n = Math.max(n, e.aligner_no); }
+  return Math.min(n, INV.total_count);
+}
+// 番号ごとの期間（写真の整理に使う）
+function invPeriodStart(n){
+  if(n <= 1) return INV.start_date;
+  const e = INVHIST.find(x => x.aligner_no === n);
+  if(e) return e.exchanged_on;
+  return invAddDays(INV.start_date, (n - 1) * INV.cycle_days);
+}
+function invPeriodEnd(n){
+  const e = INVHIST.find(x => x.aligner_no === n + 1);
+  return e ? e.exchanged_on : null; // null = まだ続いている
+}
+function invWithinDay(p){ // その番号をつけて何日目の写真か
+  const d = invDiffDays(invPeriodStart(p.aligner_no), p.taken_date) + 1;
+  return d >= 1 ? d : 1;
+}
+function invPhotosOf(n){ return INVPHOTOS.filter(p => p.aligner_no === n); }
+// [INVLOGIC-END]
+
+async function loadInvPhotos(){
+  if(invPhotosFor === HID) return;
+  invPhotosFor = HID; // 読み込み中フラグ（失敗したら下で戻す）
+  const r = await sb.from('fam_inv_photos').select('*').eq('household_id', HID).order('taken_date');
+  if(r.error){ console.error(r.error); invPhotosFor = ''; return; }
+  INVPHOTOS = r.data || [];
+  if(tab === 'invisalign') draw();
+}
+function invAfterRender(){
+  loadInvPhotos();
+  if(invCompare){ const a=$('invCmpA'), b=$('invCmpB'); if(a) a.value = invCmpA; if(b) b.value = invCmpB; }
+}
+function invShowPhotos(n){
+  invFilter = n;
+  draw();
+  const el = $('invPhotosBox');
+  if(el) el.scrollIntoView({ behavior:'smooth', block:'start' });
+}
+function invClearFilter(){ invFilter = null; draw(); }
+
+// ---------- おやくそく（注意書きの要約・12枚） ----------
+const INV_RULES = [
+  ['⏰','1日 20〜22時間 つけよう','ねる時も つけたまま。外すのは ごはんと 歯みがきの時だけだよ。'],
+  ['🪥','ごはんの後は 歯みがき','食べてかすが残ったまま戻すと 虫歯や歯肉炎の原因に。必ず歯みがきしてから戻そう。'],
+  ['🚫','つけたまま 飲食はダメ','アライナーを入れたまま食べたり飲んだりはできません。水とお茶はOK。お茶は茶渋がつくことがあるよ。'],
+  ['🧼','装置は 1日1回 歯ブラシで洗う','歯みがき粉はNG（傷がついて臭いの原因に）。煮沸消毒・塩素消毒も変形するのでアライナー本体には絶対ダメ。'],
+  ['🦷','チューイーを まんべんなく咬もう','奥歯から前歯へ順番にしっかり咬むと、指だけでは入らないアライナーがぴったり入るよ。動きが悪い所は重点的に。'],
+  ['💧','チューイーは 水洗いできる','使ったチューイーは水で洗って清潔に保とう。'],
+  ['🧴','ケースは 洗剤で洗える・ハイターもOK','ケースは洗剤で洗って大丈夫。ハイター（漂白剤）もケースだけならOK。アライナー本体には使わないでね。'],
+  ['😬','アタッチメントは つけたまま歯みがき','歯についているアタッチメントは外さないで、そのまま歯みがきしてOKだよ。'],
+  ['📦','前の2つは 捨てずに保管','今の番号の2つ前までのアライナーは取っておこう。（例：4番なら2番と3番を保管、1番は捨ててOK）'],
+  ['🏥','通院の時は 次の番号を持っていく','病院へ行く時は、その時つけている次の番号のアライナーを持参しよう。'],
+  ['🌱','慣れるまで 2日〜1週間','最初は違和感がある装置だよ。歯の動きで痛みが出ることもあるけど、少しずつ慣れていくよ。'],
+  ['↔️','外す時は 奥歯の内側から','左右どちらかの奥歯の内側に指先を入れて爪をひっかけ、両方の奥歯→前歯の順に少しずつ外そう。'],
+];
+
+// ---------- 画面（現況を一番上、入力は下） ----------
+function viewInvisalign(){
+  if(!invTablesReady){
+    return '<h2 style="margin:10px 0 2px">🦷 インビザライン</h2>'
+      + '<div class="box"><b>準備がまだ終わっていません</b><p class="sub">この機能を使うには、Supabase の SQL Editor で「invisalign-tables.sql」を1回実行してください。実行後に開き直すと使えるようになります。</p></div>';
+  }
+  if(!INV) return invViewSetup();
+  return invViewStatus() + invViewExchange() + invViewMap() + invViewPhotos() + invViewRules() + invViewHistory() + invViewSettings();
+}
+function invViewSetup(){
+  return '<h2 style="margin:10px 0 2px">🦷 インビザライン</h2>'
+    + '<div class="box"><b>🌱 はじめの設定</b>'
+    + '<p class="sub">治療をはじめた日と、アライナーの数を入れてね。家族の誰か一人が設定すれば、全員に同じ内容が出ます。</p>'
+    + '<label>治療をはじめた日</label><input id="inv_start" type="date" value="2026-11-28">'
+    + '<label>全部で何番まで？</label><input id="inv_total" type="number" min="1" value="29">'
+    + '<label>こうかんの周期（何日ごと？）</label><input id="inv_cycle" type="number" min="1" value="7">'
+    + '<div class="row" style="margin-top:14px"><button onclick="invSaveSetup()" style="flex:1">スタートする</button></div></div>';
+}
+function invViewStatus(){
+  const left = invDaysLeft();
+  let countHtml;
+  if(invIsGoal()){
+    countHtml = '<div class="inv-count">🎉 ゴール！</div><div>ぜんぶの アライナーが 終わったよ</div>';
+  } else if(left > 0){
+    countHtml = '<div class="inv-count">あと ' + left + '日</div>'
+      + '<div>つぎの こうかん日は ' + invFmtDate(INV.next_date) + '（' + (INV.current_no + 1) + 'ばんへ）</div>';
+  } else if(left === 0){
+    countHtml = '<div class="inv-count">きょうが こうかん日！</div>'
+      + '<div>' + (INV.current_no + 1) + 'ばんに こうかんしよう</div>';
+  } else {
+    countHtml = '<div class="inv-count over">こうかん日を ' + (-left) + '日 すぎてるよ</div>'
+      + '<div>予定日は ' + invFmtDate(INV.next_date) + ' でした</div>';
+  }
+  // 今の番号をつけて何日目か（周期ドット）
+  const elapsed = Math.max(0, invDiffDays(INV.current_since, todayStr()));
+  let dots = '';
+  for(let i=0;i<INV.cycle_days;i++){
+    dots += '<span class="inv-dot' + (i < Math.min(elapsed + 1, INV.cycle_days) ? ' on' : '') + '"></span>';
+  }
+  return '<h2 style="margin:10px 0 2px">🦷 インビザライン</h2>'
+    + '<div class="box" style="text-align:center">'
+    + '<div class="inv-big">' + INV.current_no + 'ばん <span class="of">/ ぜんぶで ' + INV.total_count + 'ばん</span></div>'
+    + countHtml
+    + '<div style="margin:10px 0 2px">' + dots + '</div>'
+    + '<div class="sub">' + INV.current_no + 'ばんを つけて ' + (elapsed + 1) + '日目（' + invFmtDate(INV.current_since) + '〜）</div>'
+    + '<div class="inv-bar" style="margin-top:12px"><div style="width:' + invProgressPct() + '%"></div></div>'
+    + '<div class="sub" style="margin-top:6px">' + INV.current_no + 'ばん目（' + invProgressPct() + '％）／ あと ' + invRemaining() + 'こ こうかんすると ' + INV.total_count + 'ばんで ゴールだよ</div>'
+    + '</div>';
+}
+function invUndoRow(){
+  if(!INVHIST.length) return '';
+  const last = INVHIST[0];
+  return '<div class="row" style="margin-top:10px"><button class="g" onclick="invUndoExchange()">↩️ もどす（' + (last.aligner_no - 1) + 'ばんに 戻る）</button></div>';
+}
+function invViewExchange(){
+  if(invIsGoal()){
+    return '<div class="box"><div class="big" style="text-align:center">🎉 おつかれさま！ぜんぶ終わったよ 🎉</div>'
+      + '<p class="sub" style="text-align:center">間違えて進めた時は、下の「もどす」ボタンで取り消せます。</p>'
+      + invUndoRow() + '</div>';
+  }
+  return '<div class="box"><b>🔄 こうかんの記録</b>'
+    + '<div class="row" style="margin-top:10px"><button class="warn" onclick="invDoExchange()" style="flex:1;font-size:1.15rem">こうかんした！（' + (INV.current_no + 1) + 'ばんへ）</button></div>'
+    + invUndoRow()
+    + '<details class="more"><summary>🗓️ こうかん日を ずらす（この回だけ）</summary>'
+    + '<p class="sub">' + INV.cycle_days + '日のリズムはそのままで、次のこうかん日だけを動かします。</p>'
+    + '<div class="row">'
+    + '<button class="g" onclick="invShift(-1)">−1日</button>'
+    + '<button class="g" onclick="invShift(1)">＋1日</button>'
+    + '<button class="g" onclick="invShift(2)">＋2日</button>'
+    + '<button class="g" onclick="invShift(3)">＋3日</button>'
+    + '</div>'
+    + '<label>日付で指定する</label>'
+    + '<div class="row"><input id="inv_shift_date" type="date" value="' + INV.next_date + '" style="flex:1"><button class="g" onclick="invShiftToDate()">この日にする</button></div>'
+    + '</details></div>';
+}
+function invViewMap(){
+  let cells = '';
+  for(let n=1; n<=INV.total_count; n++){
+    let cls = n < INV.current_no ? 'cell done' : (n === INV.current_no ? 'cell now' : 'cell');
+    if(invFilter === n) cls += ' sel';
+    const label = n < INV.current_no ? '✓<span style="font-size:.78rem">' + n + '</span>' : String(n);
+    const cnt = invPhotosOf(n).length;
+    const badge = cnt ? '<span class="cnt">📸' + cnt + '</span>' : '';
+    cells += '<div class="' + cls + '" onclick="invShowPhotos(' + n + ')">' + label + badge + '</div>';
+  }
+  return '<div class="box"><b>🗺️ 番号マップ</b>'
+    + '<p class="sub">色がついたのが 今の番号。✓ は終わった番号だよ。<b>番号を押すと、その番号の時の写真が見れるよ。</b></p>'
+    + '<div class="inv-map">' + cells + '</div>'
+    + '<p class="sub" style="margin-top:10px">あと ' + invRemaining() + 'こ こうかんすると ' + INV.total_count + 'ばんで ゴールだよ</p></div>';
+}
+function invPhotoCard(p){
+  return '<figure><img src="' + p.image_data + '" alt="' + invDayNumber(p.taken_date) + '日目">'
+    + '<figcaption><b>' + invDayNumber(p.taken_date) + '日目</b><br>' + p.aligner_no + 'ばん ' + invWithinDay(p) + '日目<br>' + invFmtDate(p.taken_date)
+    + (p.created_by ? '<br>' + esc(p.created_by) : '')
+    + '<br><a href="#" onclick="invDeletePhoto(\'' + p.id + '\');return false" style="color:var(--dg)">🗑️ けす</a></figcaption></figure>';
+}
+function invPhotoGroup(n){
+  const list = invPhotosOf(n); // INVPHOTOS は日付順に読み込まれている
+  const period = invFmtDate(invPeriodStart(n)) + '〜' + (invPeriodEnd(n) ? invFmtDate(invPeriodEnd(n)) : 'いま');
+  let h = '<div style="margin-top:16px"><b>🦷 ' + n + 'ばんの写真</b> <span class="sub">（' + period + '）</span></div>';
+  if(!list.length) return h + '<p class="sub">この番号の写真はまだありません。</p>';
+  h += '<p class="sub" style="margin:4px 0 0">横にスクロールして、日付順に経過をくらべよう。</p>';
+  h += '<div class="inv-strip">' + list.map(invPhotoCard).join('') + '</div>';
+  return h;
+}
+function invViewPhotos(){
+  const t = todayStr();
+  const hasToday = INVPHOTOS.some(p => p.taken_date === t);
+  let album = '';
+  if(!INVPHOTOS.length){
+    album = '<p class="sub">まだ写真がありません。今日の笑顔を1枚入れてみよう！</p>';
+  } else if(invFilter !== null){
+    album = invPhotoGroup(invFilter);
+  } else {
+    const nums = [...new Set(INVPHOTOS.map(p => p.aligner_no))].sort((a, b) => a - b);
+    album = nums.map(n => invPhotoGroup(n)).join('');
+  }
+  let cmp = '';
+  if(INVPHOTOS.length >= 2){
+    const opts = INVPHOTOS.map(p => '<option value="' + p.taken_date + '">' + invDayNumber(p.taken_date) + '日目（' + invFmtDate(p.taken_date) + '）</option>').join('');
+    cmp = '<div class="row" style="margin-top:12px"><button class="g" onclick="invToggleCompare()">📷 2枚 くらべる' + (invCompare ? '（閉じる）' : '') + '</button></div>';
+    if(invCompare){
+      if(!invCmpA) invCmpA = INVPHOTOS[0].taken_date;
+      if(!invCmpB) invCmpB = INVPHOTOS[INVPHOTOS.length - 1].taken_date;
+      const pa = INVPHOTOS.find(p => p.taken_date === invCmpA), pb = INVPHOTOS.find(p => p.taken_date === invCmpB);
+      cmp += '<div class="row" style="margin-top:10px">'
+        + '<select id="invCmpA" onchange="invSetCmp()" style="flex:1">' + opts + '</select>'
+        + '<select id="invCmpB" onchange="invSetCmp()" style="flex:1">' + opts + '</select></div>';
+      if(pa && pb){
+        cmp += '<div class="inv-cmp">'
+          + '<figure><img src="' + pa.image_data + '"><figcaption>' + invDayNumber(pa.taken_date) + '日目（' + invFmtDate(pa.taken_date) + '）</figcaption></figure>'
+          + '<figure><img src="' + pb.image_data + '"><figcaption>' + invDayNumber(pb.taken_date) + '日目（' + invFmtDate(pb.taken_date) + '）</figcaption></figure></div>';
+      }
+    }
+  }
+  const filterBar = invFilter !== null
+    ? '<div class="row" style="margin:10px 0"><span class="badge">' + invFilter + 'ばんの写真だけ表示中</span><button class="g" onclick="invClearFilter()">全部の写真を見る</button></div>'
+    : '<p class="sub" style="margin:6px 0 0">写真は番号ごとに整理してあるよ。番号マップの番号を押しても、その番号の写真だけが見れるよ。</p>';
+  return '<div class="box" id="invPhotosBox"><b>📸 まいにちの しゃしん</b>'
+    + '<p class="sub">写真は家族みんなで見られます。家族の誰が入れても全員に届くよ。</p>'
+    + (hasToday ? '<p>✅ きょうの写真は 入っているよ</p>' : '<p>きょうの写真は まだだよ。笑顔を1枚入れよう！</p>')
+    + filterBar
+    + album + cmp
+    + '<div style="border-top:2px solid var(--line);margin-top:16px;padding-top:4px"><label>写真の日</label>'
+    + '<input id="inv_ph_date" type="date" value="' + t + '" max="' + t + '">'
+    + '<label>写真を えらぶ</label>'
+    + '<input id="inv_ph_file" type="file" accept="image/*">'
+    + '<div class="row" style="margin-top:12px"><button onclick="invSavePhoto()" style="flex:1">写真を入れる</button></div>'
+    + '<p class="sub">同じ日の写真は入れ替えになります。大きな写真は自動で小さくしてから保存します。</p></div>'
+    + '</div>';
+}
+function invViewRules(){
+  return '<div class="box"><b>📖 まいにちの おやくそく</b>'
+    + '<div class="inv-rules" style="margin-top:10px">' + INV_RULES.map(r =>
+      '<div class="inv-rule"><span class="ico">' + r[0] + '</span><b>' + esc(r[1]) + '</b>' + esc(r[2]) + '</div>'
+    ).join('') + '</div></div>';
+}
+function invViewHistory(){
+  if(!INVHIST.length) return '<div class="box"><b>📝 こうかんの きろく</b><p class="sub">まだ記録がありません。</p></div>';
+  return '<div class="box"><b>📝 こうかんの きろく</b><ul class="inv-hist">'
+    + INVHIST.map(e =>
+      '<li><span>' + (e.aligner_no - 1) + 'ばん → <b>' + e.aligner_no + 'ばん</b></span>'
+      + '<span>' + invFmtDate(e.exchanged_on) + (e.created_by ? ' <span class="sub">' + esc(e.created_by) + '</span>' : '') + '</span></li>'
+    ).join('') + '</ul></div>';
+}
+function invViewSettings(){
+  return '<details class="more"><summary>⚙️ 設定を変える</summary><div class="box">'
+    + '<label>治療をはじめた日</label><input id="inv_ed_start" type="date" value="' + INV.start_date + '">'
+    + '<label>全部で何番まで？</label><input id="inv_ed_total" type="number" min="1" value="' + INV.total_count + '">'
+    + '<label>こうかんの周期（何日ごと？）</label><input id="inv_ed_cycle" type="number" min="1" value="' + INV.cycle_days + '">'
+    + '<p class="sub">周期を変えると、次のこうかん日は「今の番号をつけ始めた日＋新しい周期」で計算し直します。</p>'
+    + '<div class="row" style="margin-top:10px"><button class="g" onclick="invSaveSettings()" style="flex:1">保存する</button></div>'
+    + '</div></details>';
+}
+
+// ---------- アクション：設定 ----------
+async function invSaveSetup(){
+  const start = $('inv_start').value, total = parseInt($('inv_total').value, 10), cycle = parseInt($('inv_cycle').value, 10);
+  if(!start || !(total >= 1) || !(cycle >= 1)){ toast('入力を確認してね'); return; }
+  const row = { household_id: HID, start_date: start, current_no: 1, total_count: total, cycle_days: cycle, current_since: start, next_date: invAddDays(start, cycle) };
+  const {data, error} = await sb.from('fam_inv_state').insert(row).select().single();
+  if(error){ console.error(error); toast('保存できませんでした'); return; }
+  INV = data; draw(); toast('スタート！がんばろう');
+}
+async function invPatchState(patch){
+  patch.updated_at = new Date().toISOString();
+  const {error} = await sb.from('fam_inv_state').update(patch).eq('id', INV.id);
+  if(error){ console.error(error); toast('保存できませんでした'); return false; }
+  Object.assign(INV, patch); return true;
+}
+async function invSaveSettings(){
+  const start = $('inv_ed_start').value, total = parseInt($('inv_ed_total').value, 10), cycle = parseInt($('inv_ed_cycle').value, 10);
+  if(!start || !(total >= INV.current_no) || !(cycle >= 1)){ toast('入力を確認してね'); return; }
+  if(await invPatchState({ start_date: start, total_count: total, cycle_days: cycle, next_date: invAddDays(INV.current_since, cycle) })){
+    draw(); toast('設定を保存しました');
+  }
+}
+
+// ---------- アクション：交換・ずらし・取り消し ----------
+async function invDoExchange(){
+  if(invIsGoal()) return;
+  const today = todayStr();
+  const row = { household_id: HID, aligner_no: INV.current_no + 1, exchanged_on: today, prev_since: INV.current_since, prev_next: INV.next_date, created_by: MNAME };
+  const {data, error} = await sb.from('fam_inv_history').insert(row).select().single();
+  if(error){ console.error(error); toast('記録できませんでした'); return; }
+  const ok = await invPatchState({ current_no: INV.current_no + 1, current_since: today, next_date: invAddDays(today, INV.cycle_days) });
+  if(!ok) return;
+  INVHIST.unshift(data);
+  draw();
+  toast(INV.current_no >= INV.total_count ? '🎉 ゴール！おつかれさま' : INV.current_no + 'ばんに こうかんしたよ');
+}
+async function invUndoExchange(){
+  const last = INVHIST[0];
+  if(!last) return;
+  if(!confirm('直前のこうかんを取り消して、' + (last.aligner_no - 1) + 'ばんに戻しますか？')) return;
+  const {error} = await sb.from('fam_inv_history').delete().eq('id', last.id);
+  if(error){ console.error(error); toast('取り消せませんでした'); return; }
+  const ok = await invPatchState({ current_no: last.aligner_no - 1, current_since: last.prev_since, next_date: last.prev_next });
+  if(!ok) return;
+  INVHIST.shift(); draw(); toast('もどしました');
+}
+async function invShift(n){
+  const nd = invAddDays(INV.next_date, n);
+  if(invDiffDays(todayStr(), nd) < -INV.cycle_days){ toast('ずらしすぎかも？確認してね'); }
+  if(await invPatchState({ next_date: nd })){ draw(); toast('こうかん日を ' + invFmtDate(nd) + ' にしたよ'); }
+}
+async function invShiftToDate(){
+  const v = $('inv_shift_date').value;
+  if(!v){ toast('日付を選んでね'); return; }
+  if(await invPatchState({ next_date: v })){ draw(); toast('こうかん日を ' + invFmtDate(v) + ' にしたよ'); }
+}
+
+// ---------- アクション：写真 ----------
+function invResizeImage(file){
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const max = 800;
+      let w = img.width, h = img.height;
+      if(w > max || h > max){ const r = max / Math.max(w, h); w = Math.round(w * r); h = Math.round(h * r); }
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      c.getContext('2d').drawImage(img, 0, 0, w, h);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/jpeg', 0.8));
+    };
+    img.onerror = reject;
+    img.src = url;
+  });
+}
+async function invSavePhoto(){
+  const date = $('inv_ph_date').value;
+  const file = $('inv_ph_file').files && $('inv_ph_file').files[0];
+  if(!date){ toast('日付を選んでね'); return; }
+  if(date < INV.start_date){ toast('治療を始めた日より前の写真は入れられません'); return; }
+  if(date > todayStr()){ toast('未来の写真は入れられません'); return; }
+  if(!file){ toast('写真を選んでね'); return; }
+  let dataUrl;
+  try{ dataUrl = await invResizeImage(file); }
+  catch(e){ console.error(e); toast('写真を読み込めませんでした'); return; }
+  const row = { household_id: HID, taken_date: date, aligner_no: invAlignerOn(date), image_data: dataUrl, created_by: MNAME };
+  const {error} = await sb.from('fam_inv_photos').upsert(row, { onConflict: 'household_id,taken_date' });
+  if(error){ console.error(error); toast('保存できませんでした（写真が大きすぎるかも）'); return; }
+  invPhotosFor = '';
+  await loadInvPhotos();
+  draw();
+  toast(date === todayStr() ? 'きょうの写真を入れたよ' : '写真を入れたよ');
+}
+async function invDeletePhoto(id){
+  if(!confirm('この写真を消しますか？')) return;
+  const {error} = await sb.from('fam_inv_photos').delete().eq('id', id);
+  if(error){ console.error(error); toast('消せませんでした'); return; }
+  invPhotosFor = '';
+  await loadInvPhotos();
+  draw();
+  toast('消しました');
+}
+function invToggleCompare(){ invCompare = !invCompare; draw(); }
+function invSetCmp(){ invCmpA = $('invCmpA').value; invCmpB = $('invCmpB').value; draw(); }
 
 // ============================================================
 // 起動（保存済みセッションの復元）
