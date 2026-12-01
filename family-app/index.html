@@ -131,6 +131,22 @@ table.dcal .dstamp{font-size:1.3rem;line-height:1.15}
 .note-swatches{display:flex;gap:8px;margin:6px 0 2px}
 .note-sw{width:38px;height:38px;border-radius:10px;border:2.5px solid var(--line);cursor:pointer;padding:0}
 .note-sw.on{border-color:#333;transform:scale(1.08)}
+/* 偏頭痛チェック（単体版「偏頭痛リスクチェック」のダークテーマ配色をこのモジュール内だけに適用） */
+.mig-dark{
+  --ink:#e8edf2; --sub:#93a3b5; --line:#2e3b4a; --card:#1a222d;
+  --ac:#8fb4dd; --ac2:#e5b04c; --dg:#e07068; --warn:#e5b04c;
+  background:#10151c; color:#e8edf2;
+  margin:-6px -14px -110px; padding:8px 14px 122px;
+}
+.mig-dark input,.mig-dark select,.mig-dark textarea{background:#232e3c;color:#e8edf2;border-color:#2e3b4a}
+.mig-dark input:focus,.mig-dark select:focus,.mig-dark textarea:focus{border-color:#8fb4dd}
+.mig-dark input[type="checkbox"]{accent-color:#8fb4dd}
+.mig-dark button{color:#10151c}
+.mig-dark button.g{background:#232e3c;color:#e8edf2;border-color:#2e3b4a}
+.mig-dark button.danger{background:#232e3c;color:#e07068;border-color:#e07068}
+.mig-dark .chip{background:#232e3c;color:#e8edf2;border-color:#2e3b4a}
+.mig-dark .chip.on{background:#8fb4dd;border-color:#8fb4dd;color:#10151c}
+.mig-dark .chip.fchip.on{background:#4cbfa8;border-color:#4cbfa8;color:#10151c}
 </style>
 </head>
 <body>
@@ -913,7 +929,7 @@ function migLevelFor(score){
   return '非常に高い';
 }
 function migLevelColor(label){
-  return {'低い':'#2f9e44','やや注意':'#b7a600','注意':'#f08c00','高い':'#e8590c','非常に高い':'#e03131'}[label] || '#6b7a67';
+  return {'低い':'#4cbfa8','やや注意':'#7aa33c','注意':'#e5b04c','高い':'#e58a4a','非常に高い':'#e07068'}[label] || '#93a3b5';
 }
 function wxLabel(code){
   if(code===0) return '快晴';
@@ -1107,18 +1123,18 @@ function migChartSvg(series){
   const pts = series.map((s,i)=>X(i).toFixed(1)+','+Y(s.pressure).toFixed(1)).join(' ');
   const nowI = series.findIndex(s=>s.isNow);
   let g = '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;display:block" role="img" aria-label="気圧グラフ">'
-    + '<text x="'+PL+'" y="10" font-size="9" fill="#6b7a67">最高 '+mx.toFixed(0)+' hPa</text>'
-    + '<text x="'+(W - PR)+'" y="10" font-size="9" fill="#6b7a67" text-anchor="end">最低 '+mn.toFixed(0)+' hPa</text>'
-    + '<polyline points="'+pts+'" fill="none" stroke="#2f9e44" stroke-width="2" stroke-linejoin="round"/>';
-  if(nowI >= 0) g += '<line x1="'+X(nowI)+'" y1="'+PT+'" x2="'+X(nowI)+'" y2="'+(H - PB)+'" stroke="#f08c00" stroke-width="1.5" stroke-dasharray="3 3"/>'
-    + '<circle cx="'+X(nowI)+'" cy="'+Y(series[nowI].pressure)+'" r="3.5" fill="#f08c00"/>';
+    + '<text x="'+PL+'" y="10" font-size="9" fill="#93a3b5">最高 '+mx.toFixed(0)+' hPa</text>'
+    + '<text x="'+(W - PR)+'" y="10" font-size="9" fill="#93a3b5" text-anchor="end">最低 '+mn.toFixed(0)+' hPa</text>'
+    + '<polyline points="'+pts+'" fill="none" stroke="#8fb4dd" stroke-width="2" stroke-linejoin="round"/>';
+  if(nowI >= 0) g += '<line x1="'+X(nowI)+'" y1="'+PT+'" x2="'+X(nowI)+'" y2="'+(H - PB)+'" stroke="#e58a4a" stroke-width="1.5" stroke-dasharray="3 3"/>'
+    + '<circle cx="'+X(nowI)+'" cy="'+Y(series[nowI].pressure)+'" r="3.5" fill="#e58a4a"/>';
   return g + '</svg>'
     + '<div class="row" style="justify-content:space-between"><span class="sub">'+esc(series[0].label)+'</span><span class="sub" style="color:var(--warn);font-weight:700">現在</span><span class="sub">'+esc(series[series.length-1].label)+'</span></div>';
 }
 function migBar(label, score, max, color){
   const pct = Math.max(0, Math.min(100, score / max * 100));
   return '<div style="margin:8px 0"><div class="row" style="justify-content:space-between"><span>'+label+'</span><b>'+score+'点</b><span class="sub">／ '+max+'点</span></div>'
-    + '<div style="height:12px;background:#eef4ea;border:2px solid var(--line);border-radius:999px;overflow:hidden"><div style="height:100%;width:'+pct+'%;background:'+color+'"></div></div></div>';
+    + '<div style="height:12px;background:#232e3c;border:2px solid var(--line);border-radius:999px;overflow:hidden"><div style="height:100%;width:'+pct+'%;background:'+color+'"></div></div></div>';
 }
 function viewMigraine(){
   const mid = migMember || MID;
@@ -1132,7 +1148,7 @@ function viewMigraine(){
   const level = migLevelFor(total);
   const mine = MIGLOGS.filter(x=>x.member_id===mid).slice().reverse();
   let h = '<h2 style="margin:10px 0 2px">🌦️ 偏頭痛チェック</h2><p class="sub">天気・気圧（60点）と今日の体調（40点）から、偏頭痛の出やすさを推定します。病気の診断ではありません。</p>';
-  if(migSqlNeeded) h += '<div class="box" style="border-color:var(--warn);background:#fff8ec"><b>⚠️ 拡張用のSQLが未実行です</b><p class="sub" style="margin:6px 0 0">体調チェック10項目・強さ・薬・メモを保存するには、SupabaseのSQL Editorで migraine-tables.sql を1回実行してください（今のままでも、リスクと頭痛の有無は従来どおり保存されます）。</p></div>';
+  if(migSqlNeeded) h += '<div class="box" style="border-color:var(--warn);background:#232e3c"><b>⚠️ 拡張用のSQLが未実行です</b><p class="sub" style="margin:6px 0 0">体調チェック10項目・強さ・薬・メモを保存するには、SupabaseのSQL Editorで migraine-tables.sql を1回実行してください（今のままでも、リスクと頭痛の有無は従来どおり保存されます）。</p></div>';
   h += '<div class="box"><label style="margin-top:0">だれの記録？</label><select onchange="migMember=this.value;migForm=null;draw()">'+memberOptions(mid)+'</select>'
     + '<label>地域</label><div class="row">'
     + MIG_AREAS.map(ar=>'<button class="chip'+(migArea===ar.k?' on':'')+'" onclick="migSetArea(\''+ar.k+'\')">'+ar.label+'</button>').join('')
@@ -1144,9 +1160,9 @@ function viewMigraine(){
   else {
     const col = migLevelColor(level);
     h += '<div class="row" style="margin-top:6px;align-items:baseline"><span style="font-size:1.7rem;font-weight:900;color:'+col+'">'+level+'</span><span><b style="font-size:1.25rem">'+total+'点</b> <span class="sub">／ 100点</span></span></div>'
-      + '<div style="height:14px;background:#eef4ea;border:2px solid var(--line);border-radius:999px;overflow:hidden;margin:6px 0 2px"><div style="height:100%;width:'+total+'%;background:'+col+'"></div></div>'
-      + migBar('🌦️ 天気・気圧', wScore, 60, '#4dabf7')
-      + migBar('📝 今日の体調', pScore, 40, '#9775fa')
+      + '<div style="height:14px;background:#2e3b4a;border:2px solid var(--line);border-radius:999px;overflow:hidden;margin:6px 0 2px"><div style="height:100%;width:'+total+'%;background:'+col+'"></div></div>'
+      + migBar('🌦️ 天気・気圧', wScore, 60, '#8fb4dd')
+      + migBar('📝 今日の体調', pScore, 40, '#4cbfa8')
       + '<p style="margin:10px 0 0">現在の気圧 <b>'+a.current.pressure.toFixed(1)+' hPa</b>（'+esc((MIG_AREAS.find(x=>x.k===migArea)||{}).label||'')+'）<br>'
       + '<span class="sub">天気: '+esc(a.current.weatherLabel)+' ／ 気温 '+a.current.temp.toFixed(0)+'℃ ／ 湿度 '+Math.round(a.current.humidity)+'%'
       + '<br>気圧の低下: 3時間 '+a.drops.h3.toFixed(1)+' hPa ／ 6時間 '+a.drops.h6.toFixed(1)+' hPa ／ 24時間 '+a.drops.h24.toFixed(1)+' hPa'
@@ -1173,7 +1189,7 @@ function viewMigraine(){
   }
   // ---- 今日の体調チェック（入力） ----
   h += '<div class="box"><b>📝 今日の体調チェック</b><p class="sub" style="margin:4px 0 8px">当てはまるものをタップ（タップで保存され、リスクが再計算されます）</p><div class="row">'
-    + MIG_FACTORS.map(fc=>'<button class="chip'+(f.factors.includes(fc.k)?' on':'')+'" onclick="migToggleFactor(\''+fc.k+'\')">'+fc.label+' <span class="sub" style="color:inherit">'+fc.pts+'点</span></button>').join('')
+    + MIG_FACTORS.map(fc=>'<button class="chip fchip'+(f.factors.includes(fc.k)?' on':'')+'" onclick="migToggleFactor(\''+fc.k+'\')">'+fc.label+' <span class="sub" style="color:inherit">'+fc.pts+'点</span></button>').join('')
     + '</div></div>';
   // ---- 今日の過ごし方 ----
   h += '<div class="box"><b>💡 今日の過ごし方</b>' + migAdvice(a, pScore, total).map(x=>'<p style="margin:6px 0 0">'+esc(x)+'</p>').join('') + '</div>';
@@ -1205,7 +1221,7 @@ function viewMigraine(){
         }).join('') + '</div>';
   }
   h += '<p class="sub">※ この判定は気圧と体調からの目安で、病気の診断ではありません。つらい症状が続くときは医療機関に相談してください。</p>';
-  return h;
+  return '<div class="mig-dark">' + h + '</div>';
 }
 async function saveMigraineRow(){
   const mid = migMember || MID;
