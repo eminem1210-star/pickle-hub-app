@@ -2832,7 +2832,6 @@ function noteCardHtml(n, idx){
   return '<div class="note-card" style="background:' + noteColorBg(n.color) + ';transform:rotate(' + tilt + 'deg)">'
     + '<div class="ntext">' + esc(n.text) + '</div>'
     + '<div class="nmeta"><span class="note-ini">' + esc(n.initial || noteInitial(n.member_name)) + '</span>'
-    + '<span style="font-size:.78rem;font-weight:700">' + esc(n.member_name) + '</span>'
     + '<span style="font-size:.72rem;color:rgba(0,0,0,.55)">' + esc(fmtDate(String(n.created_at || '').slice(0, 10))) + '</span>'
     + '<button class="ndel" onclick="delNote(\'' + n.id + '\')">削除</button></div></div>';
 }
@@ -2847,7 +2846,7 @@ function viewNotes(){
   h += '</div>';
 
   h += '<div class="box"><b>✏️ 付箋を貼る</b>'
-    + '<p class="sub">あなたは <span class="note-ini">' + esc(noteInitial(MNAME)) + '</span> <b>' + esc(MNAME) + '</b> として表示されます（自動）</p>'
+    + '<p class="sub">あなたの付箋には <span class="note-ini">' + esc(noteInitial(MNAME)) + '</span> のイニシャルが付きます（自動）</p>'
     + '<label>色を選ぶ</label><div class="note-swatches">'
     + NOTE_COLORS.map(c => '<button type="button" class="note-sw' + (noteColorSel === c.k ? ' on' : '') + '" style="background:' + c.bg + '" title="' + c.label + '" onclick="noteSetColor(\'' + c.k + '\')"></button>').join('')
     + '</div>'
