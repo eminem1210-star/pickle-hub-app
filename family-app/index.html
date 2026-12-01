@@ -111,6 +111,11 @@ table.dcal .dstamp{font-size:1.3rem;line-height:1.15}
 .dance-bar{background:rgba(255,255,255,.45);border-radius:999px;height:18px;overflow:hidden;margin-top:8px}
 .dance-bar>div{background:#fff;height:100%;border-radius:999px}
 .dance-praise{background:linear-gradient(135deg,#ffd43b,#ffa8a8);border-radius:18px;padding:20px 16px;margin:12px 0;text-align:center;font-size:1.45rem;font-weight:900;line-height:1.4}
+/* ダンス クイック入力（開いてすぐ・プルダウン中心・大きめタップ領域） */
+.dance-quick{border:3px solid #f06595;background:#fff5f8}
+.dance-quick select,.dance-quick input,.dance-quick textarea{font-size:1.08rem;padding:14px 12px;min-height:54px}
+.dance-quick textarea{min-height:64px}
+.dance-quick .qsave{font-size:1.2rem;min-height:60px;background:linear-gradient(135deg,#f06595,#ff922b);border-color:#d6336c}
 .badge-cell{border:2px solid var(--line);border-radius:var(--radius);background:#fff;padding:10px 4px;text-align:center}
 .badge-cell .be{font-size:2rem;line-height:1.2}
 .badge-cell.off{opacity:.42;filter:grayscale(1)}
@@ -2434,7 +2439,9 @@ async function rcpDelete(id){
 let DANCELOGS = [], DANCETODOS = [], DANCEPRAC = [];
 let danceTablesReady = true; // fam_dance_ テーブルが無い（SQL未実行）間は false
 let editDanceLogId = null;
-let danceLogDraft = null, dancePracDraft = null; // 入力中の下書き（再描画で消えないよう保持）
+let danceQuickType = 'lesson'; // クイック入力の種類: 'lesson' | 'practice'
+let danceQuickDraft = null; // クイック入力の下書き（再描画で消えないよう保持）
+const DANCE_MINUTES = [5, 10, 15, 20, 30, 45, 60, 90]; // 家で練習の時間プルダウン
 let dancePraise = ''; // 保存直後に大きく出すほめ言葉
 
 // [DANCELOGIC-START] 集計・レベル・バッジ・ストリーク計算（テスト対象／この範囲は外部ユーティリティに依存しない）
@@ -2581,6 +2588,8 @@ function viewDance(){
       : '<div style="margin-top:8px;font-weight:800">👑 さいこうレベル たっせい！すごい！</div>')
     + '<div style="margin-top:4px;font-size:.85rem">がんばりポイント ' + stats.points + '（記録1回=10点 ＋ 練習1分=1点）</div></div>';
 
+  h += danceQuickFormHtml();
+
   h += '<div class="box"><b>📅 ' + (new Date().getMonth() + 1) + '月の がんばりカレンダー</b>'
     + '<p class="sub">練習した日・レッスンの日に スタンプ（⭐）が つきます。</p>'
     + danceCalendarHtml(days, todayStr()) + '</div>';
@@ -2600,7 +2609,7 @@ function viewDance(){
   h += '<label>やることを追加（宿題・持ち物・発表会の準備など）</label><div class="row" style="flex-wrap:nowrap"><input id="dn_todo" placeholder="例: 発表会の衣装を準備する"><button onclick="danceAddTodo()">追加</button></div></div>';
 
   h += '<div class="box"><b>📖 レッスンの記録</b>';
-  if(!DANCELOGS.length) h += '<p class="sub">まだ記録がありません。下のフォームから つけてみよう！</p>';
+  if(!DANCELOGS.length) h += '<p class="sub">まだ記録がありません。上のクイック入力から つけてみよう！</p>';
   h += DANCELOGS.map(danceLogCard).join('');
   h += '</div>';
 
@@ -2611,8 +2620,6 @@ function viewDance(){
   h += DANCEPRAC.map(dancePracCard).join('');
   h += '</div>';
 
-  h += danceLogFormHtml();
-  h += dancePracFormHtml();
   return h;
 }
 function danceLogCard(x){
@@ -2633,48 +2640,84 @@ function danceMemberSelect(id, sel, handler){
   const cur = names.includes(sel) ? sel : MNAME;
   return '<select id="' + id + '" onchange="' + handler + '">' + names.map(n => '<option' + (n === cur ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select>';
 }
-function capDanceLogDraft(){ if(editDanceLogId) return; danceLogDraft = { date: $('dl_date').value, member: $('dl_member').value, learned: $('dl_learned').value, reflection: $('dl_ref').value, goal: $('dl_goal').value }; }
-function capDancePracDraft(){ dancePracDraft = { date: $('dp_date').value, member: $('dp_member').value, minutes: $('dp_minutes').value, memo: $('dp_memo').value }; }
-function danceLogFormHtml(){
+function capDanceQuickDraft(){
+  if(editDanceLogId) return;
+  const prev = danceQuickDraft || {};
+  const g = id => { const el = $(id); return el ? el.value : undefined; };
+  danceQuickDraft = {
+    date:       g('dq_date')    !== undefined ? g('dq_date')    : (prev.date    || todayStr()),
+    member:     g('dq_member')  !== undefined ? g('dq_member')  : (prev.member  || MNAME),
+    minutes:    g('dq_minutes') !== undefined ? g('dq_minutes') : (prev.minutes || '20'),
+    memo:       g('dq_memo')    !== undefined ? g('dq_memo')    : (prev.memo    || ''),
+    learned:    g('dq_learned') !== undefined ? g('dq_learned') : (prev.learned || ''),
+    reflection: g('dq_ref')     !== undefined ? g('dq_ref')     : (prev.reflection || ''),
+    goal:       g('dq_goal')    !== undefined ? g('dq_goal')    : (prev.goal    || ''),
+  };
+}
+function danceQuickSetType(t){ capDanceQuickDraft(); danceQuickType = t; draw(); }
+function danceQuickFormHtml(){
   const x = editDanceLogId ? DANCELOGS.find(v => v.id === editDanceLogId) : null;
-  const d = x ? { date: x.lesson_date, member: x.member_name || MNAME, learned: x.learned || '', reflection: x.reflection || '', goal: x.next_goal || '' }
-              : (danceLogDraft || { date: todayStr(), member: MNAME, learned: '', reflection: '', goal: '' });
-  return '<div class="box"><b>' + (x ? '✏️ レッスン記録を編集' : '➕ レッスン記録をつける') + '</b>'
-    + '<label>日付</label><input id="dl_date" type="date" value="' + esc(d.date) + '" onchange="capDanceLogDraft()">'
-    + '<label>だれの記録？</label>' + danceMemberSelect('dl_member', d.member, 'capDanceLogDraft()')
-    + '<label>習ったこと</label><textarea id="dl_learned" rows="2" placeholder="例: 新しいステップを習った" oninput="capDanceLogDraft()">' + esc(d.learned) + '</textarea>'
-    + '<label>反省・気づき</label><textarea id="dl_ref" rows="2" placeholder="例: ターンでふらついた" oninput="capDanceLogDraft()">' + esc(d.reflection) + '</textarea>'
-    + '<label>次回の目標</label><textarea id="dl_goal" rows="2" placeholder="例: ターンを止まって回れるようにする" oninput="capDanceLogDraft()">' + esc(d.goal) + '</textarea>'
-    + '<div class="row" style="margin-top:12px"><button onclick="saveDanceLog()" style="flex:1">' + (x ? '保存する' : '記録する') + '</button>'
-    + (x ? '<button class="g" onclick="editDanceLogId=null;draw()">キャンセル</button>' : '') + '</div></div>';
+  const type = x ? 'lesson' : danceQuickType;
+  const d = x ? { date: x.lesson_date, member: x.member_name || MNAME, learned: x.learned || '', reflection: x.reflection || '', goal: x.next_goal || '', minutes: '20', memo: '' }
+              : Object.assign({ date: todayStr(), member: MNAME, minutes: '20', memo: '', learned: '', reflection: '', goal: '' }, danceQuickDraft || {});
+  let h = '<div class="box dance-quick"><b>' + (x ? '✏️ レッスン記録を編集' : '⚡ クイック入力（すぐに記録できるよ）') + '</b>';
+  if(!x){
+    h += '<label>種類</label><select id="dq_type" onchange="danceQuickSetType(this.value)">'
+      + '<option value="lesson"' + (type === 'lesson' ? ' selected' : '') + '>📖 レッスン記録</option>'
+      + '<option value="practice"' + (type === 'practice' ? ' selected' : '') + '>🏠 家で練習</option></select>';
+  }
+  h += '<label>日付</label><input id="dq_date" type="date" value="' + esc(d.date) + '" onchange="capDanceQuickDraft()">'
+    + '<label>' + (type === 'practice' ? 'だれの練習？' : 'だれの記録？') + '</label>' + danceMemberSelect('dq_member', d.member, 'capDanceQuickDraft()');
+  if(type === 'lesson'){
+    h += '<label>習ったこと</label><textarea id="dq_learned" rows="2" placeholder="例: 新しいステップを習った" oninput="capDanceQuickDraft()">' + esc(d.learned) + '</textarea>'
+      + '<label>反省・気づき</label><textarea id="dq_ref" rows="2" placeholder="例: ターンでふらついた" oninput="capDanceQuickDraft()">' + esc(d.reflection) + '</textarea>'
+      + '<label>次回の目標</label><textarea id="dq_goal" rows="2" placeholder="例: ターンを止まって回れるようにする" oninput="capDanceQuickDraft()">' + esc(d.goal) + '</textarea>';
+  } else {
+    h += '<label>練習時間</label><select id="dq_minutes" onchange="capDanceQuickDraft()">'
+      + DANCE_MINUTES.map(m => '<option value="' + m + '"' + (String(d.minutes) === String(m) ? ' selected' : '') + '>' + m + '分</option>').join('') + '</select>'
+      + '<label>メモ（任意）</label><input id="dq_memo" type="text" placeholder="例: 発表会の曲を通しで踊った" value="' + esc(d.memo) + '" oninput="capDanceQuickDraft()">';
+  }
+  h += '<div class="row" style="margin-top:14px"><button class="qsave" onclick="saveDanceQuick()" style="flex:1">' + (x ? '保存する' : '🎵 記録する') + '</button>'
+    + (x ? '<button class="g" onclick="cancelDanceEdit()">キャンセル</button>' : '') + '</div></div>';
+  return h;
 }
-function dancePracFormHtml(){
-  const d = dancePracDraft || { date: todayStr(), member: MNAME, minutes: '', memo: '' };
-  return '<div class="box"><b>➕ おうち練習を記録する</b>'
-    + '<label>日付</label><input id="dp_date" type="date" value="' + esc(d.date) + '" onchange="capDancePracDraft()">'
-    + '<label>だれの練習？</label>' + danceMemberSelect('dp_member', d.member, 'capDancePracDraft()')
-    + '<label>練習時間（分）</label><input id="dp_minutes" type="number" inputmode="numeric" min="0" value="' + esc(d.minutes) + '" placeholder="例: 20" oninput="capDancePracDraft()">'
-    + '<label>メモ（任意）</label><textarea id="dp_memo" rows="2" placeholder="例: 発表会の曲を通しで踊った" oninput="capDancePracDraft()">' + esc(d.memo) + '</textarea>'
-    + '<div class="row" style="margin-top:12px"><button onclick="saveDancePrac()" style="flex:1">記録する</button></div></div>';
-}
-async function saveDanceLog(){
-  const date = $('dl_date').value;
-  const learned = $('dl_learned').value.trim(), reflection = $('dl_ref').value.trim(), goal = $('dl_goal').value.trim();
+function cancelDanceEdit(){ editDanceLogId = null; draw(); }
+async function saveDanceQuick(){
+  const date = $('dq_date').value;
   if(!date){ toast('日付を選んでください'); return; }
-  if(!learned && !reflection && !goal){ toast('習ったことなどを入力してください'); return; }
-  const row = danceLogRow(HID, $('dl_member').value, { date, learned, reflection, nextGoal: goal });
-  let r;
-  if(editDanceLogId) r = await sb.from('fam_dance_logs').update(row).eq('id', editDanceLogId).eq('household_id', HID);
-  else r = await sb.from('fam_dance_logs').insert(row);
-  if(r.error){ console.error(r.error); toast('保存に失敗しました'); return; }
-  const wasEdit = !!editDanceLogId;
-  editDanceLogId = null; danceLogDraft = null;
-  if(!wasEdit) dancePraise = dancePickPraise(Math.floor(Math.random() * DANCE_PRAISES.length));
-  toast('保存しました');
-  await loadDance();
-  if(!wasEdit) window.scrollTo(0, 0);
+  const member = $('dq_member').value;
+  if(editDanceLogId || danceQuickType === 'lesson'){
+    const learned = $('dq_learned').value.trim(), reflection = $('dq_ref').value.trim(), goal = $('dq_goal').value.trim();
+    if(!learned && !reflection && !goal){ toast('習ったことなどを入力してください'); return; }
+    const row = danceLogRow(HID, member, { date, learned, reflection, nextGoal: goal });
+    let r;
+    if(editDanceLogId) r = await sb.from('fam_dance_logs').update(row).eq('id', editDanceLogId).eq('household_id', HID);
+    else r = await sb.from('fam_dance_logs').insert(row);
+    if(r.error){ console.error(r.error); toast('保存に失敗しました'); return; }
+    const wasEdit = !!editDanceLogId;
+    editDanceLogId = null; danceQuickDraft = null;
+    if(!wasEdit) dancePraise = dancePickPraise(Math.floor(Math.random() * DANCE_PRAISES.length));
+    toast('保存しました');
+    await loadDance();
+    window.scrollTo(0, 0);
+  } else {
+    const minutes = parseInt($('dq_minutes').value, 10) || 0;
+    const memo = $('dq_memo').value.trim();
+    const row = dancePracticeRow(HID, member, { date, minutes, memo });
+    const r = await sb.from('fam_dance_practice').insert(row);
+    if(r.error){ console.error(r.error); toast('保存に失敗しました'); return; }
+    danceQuickDraft = null;
+    dancePraise = dancePickPraise(Math.floor(Math.random() * DANCE_PRAISES.length));
+    toast('保存しました');
+    await loadDance();
+    window.scrollTo(0, 0);
+  }
 }
-function editDanceLog(id){ editDanceLogId = id; draw(); window.scrollTo(0, document.body.scrollHeight); }
+function editDanceLog(id){
+  editDanceLogId = id; danceQuickType = 'lesson'; draw();
+  const el = document.querySelector('.dance-quick');
+  if(el) el.scrollIntoView({ block: 'start' });
+}
 async function delDanceLog(id){
   if(!confirm('このレッスン記録を削除しますか？')) return;
   const r = await sb.from('fam_dance_logs').delete().eq('id', id).eq('household_id', HID);
@@ -2682,21 +2725,6 @@ async function delDanceLog(id){
   if(editDanceLogId === id) editDanceLogId = null;
   toast('削除しました');
   await loadDance();
-}
-async function saveDancePrac(){
-  const date = $('dp_date').value;
-  const minutes = Math.max(0, parseInt($('dp_minutes').value, 10) || 0);
-  const memo = $('dp_memo').value.trim();
-  if(!date){ toast('日付を選んでください'); return; }
-  if(!minutes && !memo){ toast('練習時間かメモを入力してください'); return; }
-  const row = dancePracticeRow(HID, $('dp_member').value, { date, minutes, memo });
-  const r = await sb.from('fam_dance_practice').insert(row);
-  if(r.error){ console.error(r.error); toast('保存に失敗しました'); return; }
-  dancePracDraft = null;
-  dancePraise = dancePickPraise(Math.floor(Math.random() * DANCE_PRAISES.length));
-  toast('保存しました');
-  await loadDance();
-  window.scrollTo(0, 0);
 }
 async function delDancePrac(id){
   if(!confirm('この練習メモを削除しますか？')) return;
