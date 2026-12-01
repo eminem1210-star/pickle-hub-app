@@ -119,6 +119,16 @@ table.dcal .dstamp{font-size:1.3rem;line-height:1.15}
 .badge-cell{border:2px solid var(--line);border-radius:var(--radius);background:#fff;padding:10px 4px;text-align:center}
 .badge-cell .be{font-size:2rem;line-height:1.2}
 .badge-cell.off{opacity:.42;filter:grayscale(1)}
+/* 付箋（家族の伝言・メモ） */
+.note-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:10px}
+.note-card{border-radius:6px;padding:12px 12px 10px;min-height:110px;box-shadow:0 3px 8px rgba(0,0,0,.13);position:relative;display:flex;flex-direction:column}
+.note-card .ntext{white-space:pre-wrap;word-break:break-word;font-size:.98rem;line-height:1.5;flex:1}
+.note-card .nmeta{display:flex;align-items:center;gap:6px;margin-top:8px}
+.note-ini{width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.75);border:1.5px solid rgba(0,0,0,.18);display:inline-flex;align-items:center;justify-content:center;font-weight:900;font-size:.85rem;flex:0 0 auto}
+.note-card .ndel{margin-left:auto;background:rgba(255,255,255,.65);border:1.5px solid rgba(0,0,0,.15);border-radius:8px;min-height:30px;padding:2px 8px;font-size:.75rem}
+.note-swatches{display:flex;gap:8px;margin:6px 0 2px}
+.note-sw{width:38px;height:38px;border-radius:10px;border:2.5px solid var(--line);cursor:pointer;padding:0}
+.note-sw.on{border-color:#333;transform:scale(1.08)}
 </style>
 </head>
 <body>
@@ -213,6 +223,7 @@ const MORE_TILES = [
   ['items','🔍','さがす','物の置き場所を家族で共有'],
   ['moods','🌤️','気分天気','今日の気分を天気で共有'],
   ['dance','💃','ダンス練習ノート','レッスン記録と練習メモ・スタンプ'],
+  ['notes','📌','付箋','家族への伝言・メモを貼る'],
 ];
 const ITEM_CATS = ['書類・お金','衣類','キッチン','洗面・お風呂','子ども用品','薬・衛生','文具・工具','電気・ケーブル','季節もの','その他'];
 const FOOD_CATS = ['野菜・果物','肉・魚','乳製品・卵','パン・麺・ごはん','惣菜・加工品','飲み物','調味料・その他'];
@@ -353,7 +364,7 @@ async function doCreateFamily(){
 async function loadAll(){
   const since7 = dstr(addDays(new Date(), -6));
   const since31 = dstr(addDays(new Date(), -30));
-  const [m,i,f,mo,b,mg,en,ivs,ivh,ck,dl,dt,dp] = await Promise.all([
+  const [m,i,f,mo,b,mg,en,ivs,ivh,ck,dl,dt,dp,nt] = await Promise.all([
     sb.from('fam_members').select('*').eq('household_id', HID).order('created_at'),
     sb.from('fam_items').select('*').eq('household_id', HID).order('updated_at', {ascending:false}),
     sb.from('fam_foods').select('*').eq('household_id', HID).order('expiry_on'),
@@ -367,6 +378,7 @@ async function loadAll(){
     sb.from('fam_dance_logs').select('*').eq('household_id', HID).order('lesson_date', {ascending:false}).order('created_at', {ascending:false}),
     sb.from('fam_dance_todos').select('*').eq('household_id', HID).order('created_at'),
     sb.from('fam_dance_practice').select('*').eq('household_id', HID).order('practice_date', {ascending:false}).order('created_at', {ascending:false}),
+    sb.from('fam_notes').select('*').eq('household_id', HID).order('created_at', {ascending:false}),
   ]);
   // 1つのテーブルが読めなくても他の画面まで真っ白にしないよう、テーブルごとに取り込む
   const failed = [];
@@ -385,6 +397,8 @@ async function loadAll(){
   // ダンス練習ノートも、テーブル未作成の間は静かに未準備扱いにして他画面へ影響させない
   if(!dl.error && !dt.error && !dp.error){ DANCELOGS = dl.data || []; DANCETODOS = dt.data || []; DANCEPRAC = dp.data || []; danceTablesReady = true; }
   else { if(dl.error) console.error(dl.error); if(dt.error) console.error(dt.error); if(dp.error) console.error(dp.error); DANCELOGS = []; DANCETODOS = []; DANCEPRAC = []; danceTablesReady = false; }
+  // 付箋も、テーブル未作成の間は静かに未準備扱いにして他画面へ影響させない
+  if(!nt.error){ NOTES = nt.data || []; notesTablesReady = true; } else { console.error(nt.error); NOTES = []; notesTablesReady = false; }
   if(invPhotosFor && invPhotosFor !== HID){ INVPHOTOS = []; invPhotosFor = ''; }
   if(failed.length) toast('一部の読み込みに失敗しました（'+failed.join('・')+'）。時間をおいて開き直してください');
   if(!brushMember && MEMBERS.length) brushMember = MEMBERS[0].id;
@@ -417,6 +431,7 @@ function draw(){
   else if(tab==='cook') root.innerHTML = viewCook();
   else if(tab==='receipts'){ root.innerHTML = viewReceipts(); rcpAfterRender(); }
   else if(tab==='dance') root.innerHTML = viewDance();
+  else if(tab==='notes') root.innerHTML = viewNotes();
 }
 function memberName(id){ const m=MEMBERS.find(x=>x.id===id); return m?m.name:'?'; }
 function memberOptions(sel){ return MEMBERS.map(m=>'<option value="'+m.id+'"'+(m.id===sel?' selected':'')+'>'+esc(m.name)+'</option>').join(''); }
@@ -509,6 +524,12 @@ function viewBoard(){
         + ds.todos.map(x=>'<div class="row" style="border-top:1px solid var(--line);padding:7px 0"><span>⬜ '+esc(x)+'</span></div>').join('')
         + '<div class="row" style="margin-top:8px"><button class="g" onclick="goTab(\'dance\')">ダンス練習ノートを開く</button></div></div>';
     }
+  }
+
+  if(notesTablesReady && NOTES.length){
+    h += '<div class="box"><b>📌 付箋（新しいもの）</b>'
+      + noteBoardHeads(NOTES).map(n=>'<div class="row" style="border-top:1px solid var(--line);padding:7px 0;justify-content:flex-start;gap:8px"><span class="note-ini">'+esc(n.initial)+'</span><span>'+esc(n.head)+'</span></div>').join('')
+      + '<div class="row" style="margin-top:8px"><button class="g" onclick="goTab(\'notes\')">付箋を開く</button></div></div>';
   }
 
   return h;
@@ -2752,6 +2773,107 @@ async function danceDeleteTodo(id){
   if(error){ console.error(error); toast('削除に失敗しました'); return; }
   DANCETODOS = DANCETODOS.filter(x => x.id !== id);
   draw();
+}
+
+// ============================================================
+// 11) 付箋（家族の伝言・メモ）
+// テーブル: fam_notes
+// 誰が貼ったかは、ログイン中のメンバー名からイニシャルを自動で付ける
+// ============================================================
+let NOTES = [];
+let notesTablesReady = true; // fam_notes テーブルが無い（SQL未実行）間は false
+let noteColorSel = 'yellow'; // 投稿フォームで選択中の色キー
+let noteDraft = ''; // 入力中の本文（再描画で消えないよう保持）
+
+// [NOTELOGIC-START] イニシャル生成・行組み立て・ボード見出し（テスト対象／この範囲は外部ユーティリティに依存しない）
+const NOTE_COLORS = [
+  {k:'yellow', bg:'#fff3bf', label:'黄'},
+  {k:'pink',   bg:'#ffd6e0', label:'ピンク'},
+  {k:'blue',   bg:'#cfe8ff', label:'水色'},
+  {k:'green',  bg:'#d3f9d8', label:'緑'},
+  {k:'orange', bg:'#ffe1bd', label:'オレンジ'},
+];
+function noteColorBg(k){
+  const c = NOTE_COLORS.find(x => x.k === k);
+  return c ? c.bg : NOTE_COLORS[0].bg;
+}
+function noteInitial(name){
+  const s = String(name ?? '').trim();
+  if(!s) return '?';
+  const ch = Array.from(s)[0];
+  return /[a-z]/.test(ch) ? ch.toUpperCase() : ch;
+}
+function noteRow(householdId, memberName, text, color){
+  const k = NOTE_COLORS.some(x => x.k === color) ? color : 'yellow';
+  return { household_id: householdId, member_name: memberName, initial: noteInitial(memberName), text, color: k };
+}
+function noteHead(text, n){
+  const s = String(text ?? '').replace(/\s+/g, ' ').trim();
+  const max = n || 40;
+  return s.length > max ? s.slice(0, max) + '…' : s;
+}
+function noteBoardHeads(notes){
+  return (notes || []).slice(0, 3).map(n => ({
+    initial: n.initial || noteInitial(n.member_name),
+    head: noteHead(n.text, 40),
+  }));
+}
+// [NOTELOGIC-END]
+
+async function loadNotes(){
+  const r = await sb.from('fam_notes').select('*').eq('household_id', HID).order('created_at', {ascending:false});
+  if(!r.error){ NOTES = r.data || []; notesTablesReady = true; }
+  else { console.error(r.error); notesTablesReady = false; }
+  if(tab === 'notes' || tab === 'board') draw();
+}
+const NOTE_TILTS = [-1.3, 0.9, -0.6, 1.2, 0.4, -0.9];
+function noteCardHtml(n, idx){
+  const tilt = NOTE_TILTS[Math.abs(idx | 0) % NOTE_TILTS.length];
+  return '<div class="note-card" style="background:' + noteColorBg(n.color) + ';transform:rotate(' + tilt + 'deg)">'
+    + '<div class="ntext">' + esc(n.text) + '</div>'
+    + '<div class="nmeta"><span class="note-ini">' + esc(n.initial || noteInitial(n.member_name)) + '</span>'
+    + '<span style="font-size:.78rem;font-weight:700">' + esc(n.member_name) + '</span>'
+    + '<span style="font-size:.72rem;color:rgba(0,0,0,.55)">' + esc(fmtDate(String(n.created_at || '').slice(0, 10))) + '</span>'
+    + '<button class="ndel" onclick="delNote(\'' + n.id + '\')">削除</button></div></div>';
+}
+function viewNotes(){
+  let h = '<h2 style="margin:10px 0 2px">📌 付箋</h2><p class="sub">家族への伝言・メモを貼る場所です。貼った人のイニシャルが自動で付きます。</p>';
+  if(!notesTablesReady){
+    return h + '<div class="box"><b>準備がまだ終わっていません</b><p class="sub">この機能を使うには、Supabase の SQL Editor で「notes-tables.sql」を1回実行してください。実行後に開き直すと使えるようになります。</p></div>';
+  }
+  h += '<div class="box"><b>🗒️ みんなの付箋（' + NOTES.length + '件）</b>';
+  if(!NOTES.length) h += '<p class="sub">まだ付箋がありません。下の欄から最初の1枚を貼ってみましょう。</p>';
+  else h += '<div class="note-grid">' + NOTES.map(noteCardHtml).join('') + '</div>';
+  h += '</div>';
+
+  h += '<div class="box"><b>✏️ 付箋を貼る</b>'
+    + '<p class="sub">あなたは <span class="note-ini">' + esc(noteInitial(MNAME)) + '</span> <b>' + esc(MNAME) + '</b> として表示されます（自動）</p>'
+    + '<label>色を選ぶ</label><div class="note-swatches">'
+    + NOTE_COLORS.map(c => '<button type="button" class="note-sw' + (noteColorSel === c.k ? ' on' : '') + '" style="background:' + c.bg + '" title="' + c.label + '" onclick="noteSetColor(\'' + c.k + '\')"></button>').join('')
+    + '</div>'
+    + '<label>伝言・メモ</label><textarea id="nt_text" rows="3" placeholder="例: 牛乳が切れそう / 明日は早起き" oninput="noteDraft=this.value">' + esc(noteDraft) + '</textarea>'
+    + '<div class="row" style="margin-top:10px"><button onclick="addNote()" style="flex:1">📌 貼る</button></div></div>';
+  return h;
+}
+function noteSetColor(k){
+  const ta = $('nt_text'); if(ta) noteDraft = ta.value;
+  noteColorSel = k; draw();
+}
+async function addNote(){
+  const text = ($('nt_text').value || '').trim();
+  if(!text){ toast('付箋の内容を入力してください'); return; }
+  const { error } = await sb.from('fam_notes').insert(noteRow(HID, MNAME, text, noteColorSel));
+  if(error){ console.error(error); toast('保存に失敗しました'); return; }
+  noteDraft = '';
+  toast('付箋を貼りました 📌');
+  await loadNotes();
+}
+async function delNote(id){
+  if(!confirm('この付箋を削除しますか？')) return;
+  const { error } = await sb.from('fam_notes').delete().eq('id', id).eq('household_id', HID);
+  if(error){ console.error(error); toast('削除に失敗しました'); return; }
+  toast('削除しました');
+  await loadNotes();
 }
 
 // ============================================================
