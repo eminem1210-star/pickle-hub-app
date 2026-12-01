@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>家族共有アプリ｜どこだっけ・冷蔵庫・気分天気</title>
+<title>家族共有アプリ｜冷蔵庫・こんだて・インビザライン・レシート</title>
 <meta name="theme-color" content="#2f9e44">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -87,6 +87,18 @@ details.more summary{font-weight:800;cursor:pointer;padding:8px 0}
 .inv-hist{list-style:none;margin:8px 0 0;padding:0}
 .inv-hist li{border-top:1px solid var(--line);padding:8px 2px;display:flex;justify-content:space-between;gap:8px}
 .inv-hist li:first-child{border-top:none}
+/* こんだて・レシート・写真（認識待ち） */
+.pend-photos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px}
+.pend-photos figure{margin:0;border:2px solid var(--warn);border-radius:12px;overflow:hidden;background:#fff8ec}
+.pend-photos img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
+.pend-photos figcaption{font-size:.7rem;font-weight:800;color:var(--warn);text-align:center;padding:4px 2px}
+.pend-photos button{width:100%;min-height:34px;padding:2px;font-size:.75rem;border-radius:0;border:none;border-top:2px solid var(--line)}
+.rcp-thumb{width:64px;height:64px;object-fit:cover;border-radius:10px;border:2px solid var(--line);flex:0 0 auto}
+/* もっと一覧のサムネイルタイル */
+.tile{border:2px solid var(--line);border-radius:var(--radius);background:#fff;padding:16px 10px;text-align:center;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
+.tile-ico{font-size:2.6rem;line-height:1.25}
+.tile b{font-size:1.02rem}
+.tile .sub{font-size:.74rem;line-height:1.35}
 </style>
 </head>
 <body>
@@ -97,7 +109,7 @@ details.more summary{font-weight:800;cursor:pointer;padding:8px 0}
     <div class="hero">
       <span class="badge" style="background:#fff;color:#2f9e44">FAMILY SHARE</span>
       <h1>🏠 家族共有アプリ</h1>
-      <p style="margin:6px 0 0">どこだっけメモ・冷蔵庫つかいきりタイマー・家族の気分天気を、家族みんなで同じデータで使えます。</p>
+      <p style="margin:6px 0 0">冷蔵庫・こんだて・インビザライン・レシートなどを、家族みんなで同じデータで使えます。</p>
     </div>
     <p class="sub" id="authMsg" style="min-height:1.2em"></p>
 
@@ -167,19 +179,19 @@ const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 // ============================================================
 const TABS = [
   ['board','🏠','ボード'],
-  ['items','🔍','さがす'],
+  ['invisalign','🦷','インビザライン'],
+  ['cook','🍳','こんだて'],
   ['foods','🧊','冷蔵庫'],
-  ['moods','🌤️','気分'],
   ['more','☰','もっと'],
 ];
 const MORE_TILES = [
   ['brush','🪥','歯磨き記録','カメラガイド付き・朝と夜の記録'],
   ['migraine','🌦️','偏頭痛チェック','気圧と体調でリスク判定'],
   ['english','🔤','英語学習','ABCと単語・クイズの進み具合'],
+  ['receipts','🧾','レシート','写真で撮ると自動で記録'],
   ['invisalign','🦷','インビザライン','交換カウントダウンと毎日の写真'],
-  ['items','🔍','どこだっけメモ','物の置き場所を検索'],
+  ['cook','🍳','こんだて','冷蔵庫の食材から献立を提案'],
   ['foods','🧊','冷蔵庫つかいきり','賞味期限が近い順に表示'],
-  ['moods','🌤️','家族の気分天気','今日の気分を天気で共有'],
 ];
 const ITEM_CATS = ['書類・お金','衣類','キッチン','洗面・お風呂','子ども用品','薬・衛生','文具・工具','電気・ケーブル','季節もの','その他'];
 const FOOD_CATS = ['野菜・果物','肉・魚','乳製品・卵','パン・麺・ごはん','惣菜・加工品','飲み物','調味料・その他'];
@@ -320,7 +332,7 @@ async function doCreateFamily(){
 async function loadAll(){
   const since7 = dstr(addDays(new Date(), -6));
   const since31 = dstr(addDays(new Date(), -30));
-  const [m,i,f,mo,b,mg,en,ivs,ivh] = await Promise.all([
+  const [m,i,f,mo,b,mg,en,ivs,ivh,ck] = await Promise.all([
     sb.from('fam_members').select('*').eq('household_id', HID).order('created_at'),
     sb.from('fam_items').select('*').eq('household_id', HID).order('updated_at', {ascending:false}),
     sb.from('fam_foods').select('*').eq('household_id', HID).order('expiry_on'),
@@ -330,6 +342,7 @@ async function loadAll(){
     sb.from('fam_english_progress').select('*').eq('household_id', HID),
     sb.from('fam_inv_state').select('*').eq('household_id', HID).maybeSingle(),
     sb.from('fam_inv_history').select('*').eq('household_id', HID).order('created_at', {ascending:false}),
+    sb.from('fam_cook_list').select('*').eq('household_id', HID).order('created_at'),
   ]);
   // 1つのテーブルが読めなくても他の画面まで真っ白にしないよう、テーブルごとに取り込む
   const failed = [];
@@ -343,6 +356,8 @@ async function loadAll(){
   // インビザラインはテーブル未作成（SQL未実行）の間は静かに未設定扱いにし、他の画面に影響させない
   if(!ivs.error){ INV = ivs.data || null; invTablesReady = true; } else { console.error(ivs.error); INV = null; invTablesReady = false; }
   if(!ivh.error) INVHIST = ivh.data || []; else { console.error(ivh.error); INVHIST = []; }
+  // こんだての買い物リストも、テーブル未作成の間は静かに未準備扱いにして他画面へ影響させない
+  if(!ck.error){ COOKLIST = ck.data || []; cookTablesReady = true; } else { console.error(ck.error); COOKLIST = []; cookTablesReady = false; }
   if(invPhotosFor && invPhotosFor !== HID){ INVPHOTOS = []; invPhotosFor = ''; }
   if(failed.length) toast('一部の読み込みに失敗しました（'+failed.join('・')+'）。時間をおいて開き直してください');
   if(!brushMember && MEMBERS.length) brushMember = MEMBERS[0].id;
@@ -355,7 +370,7 @@ async function loadAll(){
 // 描画の枠組み
 // ============================================================
 function renderTabs(){
-  const active = ['brush','migraine','english','invisalign'].includes(tab) ? 'more' : tab;
+  const active = TABS.some(([k]) => k === tab) ? tab : 'more';
   $('tabBar').innerHTML = TABS.map(([k,e,l]) =>
     '<button class="'+(active===k?'on':'')+'" onclick="goTab(\''+k+'\')"><span class="ni">'+e+'</span>'+l+'</button>'
   ).join('');
@@ -365,13 +380,15 @@ function draw(){
   const root=$('viewRoot');
   if(tab==='board') root.innerHTML = viewBoard();
   else if(tab==='items') root.innerHTML = viewItems();
-  else if(tab==='foods') root.innerHTML = viewFoods();
+  else if(tab==='foods'){ root.innerHTML = viewFoods(); foodsAfterRender(); }
   else if(tab==='moods') root.innerHTML = viewMoods();
   else if(tab==='more') root.innerHTML = viewMore();
   else if(tab==='brush') root.innerHTML = viewBrush();
   else if(tab==='migraine'){ root.innerHTML = viewMigraine(); loadMigraineWeather(); }
   else if(tab==='english') root.innerHTML = viewEnglish();
   else if(tab==='invisalign'){ root.innerHTML = viewInvisalign(); invAfterRender(); }
+  else if(tab==='cook') root.innerHTML = viewCook();
+  else if(tab==='receipts'){ root.innerHTML = viewReceipts(); rcpAfterRender(); }
 }
 function memberName(id){ const m=MEMBERS.find(x=>x.id===id); return m?m.name:'?'; }
 function memberOptions(sel){ return MEMBERS.map(m=>'<option value="'+m.id+'"'+(m.id===sel?' selected':'')+'>'+esc(m.name)+'</option>').join(''); }
@@ -396,10 +413,6 @@ function brushStats(memberId){
 function viewBoard(){
   const t = todayStr();
   const hotFoods = FOODS.filter(f=>f.status==='active' && daysUntil(f.expiry_on)<=2);
-  const todayMoods = MEMBERS.map(m=>{
-    const mo = MOODROWS.find(x=>x.member_id===m.id && x.mood_date===t);
-    return {m, mo};
-  });
   const todayMig = MIGLOGS.filter(x=>x.log_date===t);
   let h = '<h2 style="margin:10px 0 2px">📋 今日のボード</h2><p class="sub">'+fmtDate(t)+' ／ '+esc(HOUSE.name)+'</p>';
 
@@ -409,13 +422,6 @@ function viewBoard(){
   } else h += '<p class="sub">期限が近い食材はありません 👍</p>';
   h += '</div>';
 
-  h += '<div class="box"><b>🌤️ 今日の家族の気分</b>';
-  h += todayMoods.map(({m,mo})=>'<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding:7px 0">'
-    +'<span><b>'+esc(m.name)+'</b></span>'
-    +(mo?'<span style="font-size:1.3rem">'+moodOf(mo.mood).e+'</span><span>'+moodOf(mo.mood).l+(mo.note?' <span class="sub">'+esc(mo.note)+'</span>':'')+'</span>'
-       :'<span class="sub">まだ未入力</span>')
-    +'</div>').join('');
-  h += '<div class="row" style="margin-top:8px"><button class="g" onclick="goTab(\'moods\')">気分を入力する</button></div></div>';
 
   h += '<div class="box"><b>🪥 今日の歯磨き</b>';
   if(MEMBERS.length){
@@ -459,7 +465,7 @@ function viewBoard(){
 // ============================================================
 function viewMore(){
   return '<h2 style="margin:10px 0 2px">☰ もっと</h2><p class="sub">家族みんなで使える機能一覧</p>'
-    + MORE_TILES.map(([k,e,t,d])=>'<div class="card" style="cursor:pointer" onclick="goTab(\''+k+'\')"><div class="row" style="flex-wrap:nowrap"><span style="font-size:1.8rem">'+e+'</span><span><b>'+t+'</b><br><span class="sub">'+d+'</span></span></div></div>').join('')
+    + '<div class="grid2">' + MORE_TILES.map(([k,e,t,d])=>'<div class="tile" onclick="goTab(\''+k+'\')"><span class="tile-ico">'+e+'</span><b>'+t+'</b><span class="sub">'+d+'</span></div>').join('') + '</div>'
     + '<div class="box"><b>👨‍👩‍👧 家族メンバー</b><p class="sub">招待コード <span class="kbd">'+esc(HOUSE.invite_code)+'</span> を家族に伝えて、ログイン画面の「メンバー登録」から入ってもらってください。</p>'
     + MEMBERS.map(m=>'<div style="border-top:1px solid var(--line);padding:6px 0">・'+esc(m.name)+(m.id===MID?'（あなた）':'')+'</div>').join('')+'</div>';
 }
@@ -553,10 +559,10 @@ function foodCard(f, compact){
   let h = '<div class="'+cls+'"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><span class="big">'+esc(f.name)+'</span><span class="badge">'+esc(f.category)+'</span></div>';
   if(f.status==='active'){
     h += '<div>'+expiryBadge(f)+'</div>'
-      +'<div class="sub">賞味期限: '+fmtDate(f.expiry_on)+(f.bought_on?' ／ 購入: '+fmtDate(f.bought_on):'')+'</div>'
+      +'<div class="sub">賞味期限: '+fmtDate(f.expiry_on)+(foodRegDate(f)?' ／ 購入（登録）: '+foodRegDate(f):'')+'</div>'
       +'<div class="sub">💡 '+(FOOD_IDEAS[f.category]||'今日の献立の主役にして使い切りましょう')+'</div>'
       +(f.memo?'<div class="sub">📝 '+esc(f.memo)+'</div>':'')
-      +'<div class="row" style="margin-top:8px"><button onclick="finishFood(\''+f.id+'\',\'used\')">✅ 使い切った</button><button class="g" onclick="editFood(\''+f.id+'\')">編集</button><button class="danger" onclick="finishFood(\''+f.id+'\',\'discarded\')">捨てた</button></div>';
+      +'<div class="row" style="margin-top:8px"><button onclick="foodDelete(\''+f.id+'\',\'used\')">✅ 使った</button><button class="g" onclick="editFood(\''+f.id+'\')">編集</button><button class="danger" onclick="foodDelete(\''+f.id+'\',\'discarded\')">捨てた</button></div>';
   } else {
     h += '<div class="sub">'+(f.status==='used'?'✅ 使い切り済み':'🗑️ 廃棄済み')+(f.finished_at?' ／ '+fmtDate(String(f.finished_at).slice(0,10)):'')+'</div>'
       +'<div class="row" style="margin-top:8px"><button class="g" onclick="restoreFood(\''+f.id+'\')">もどす</button></div>';
@@ -571,7 +577,7 @@ function viewFoods(){
   let h = '<h2 style="margin:10px 0 2px">🧊 冷蔵庫つかいきりタイマー</h2><p class="sub">賞味期限の近い順。期限2日以内は「今日これ使って！」</p>';
   h += '<div class="box"><b>🔥 今日これ使って！</b>' + (hot.length? hot.map(f=>foodCard(f)).join('') : '<p class="sub">期限が近い食材はありません 👍</p>') + '</div>';
   if(rest.length) h += '<div class="box"><b>🧊 冷蔵庫の中身</b>' + rest.map(f=>foodCard(f)).join('') + '</div>';
-  h += foodFormHtml();
+  h += fridgePhotoHtml() + foodFormHtml();
   if(done.length) h += '<details class="more"><summary>記録（使い切った・捨てた）</summary>' + done.map(f=>foodCard(f)).join('') + '</details>';
   return h;
 }
@@ -609,6 +615,21 @@ async function finishFood(id, status){
 async function restoreFood(id){
   const r = await sb.from('fam_foods').update({status:'active', finished_at:null}).eq('id', id).eq('household_id', HID);
   if(r.error){ toast('更新に失敗しました'); return; }
+  await loadAll();
+}
+// 購入（登録）日：その行が作られた日。写真・レシート経由で登録された食材も同じ扱い
+function foodRegDate(f){
+  if(f.created_at) return fmtDate(String(f.created_at).slice(0, 10));
+  return f.bought_on ? fmtDate(f.bought_on) : '';
+}
+// 「使った」「捨てた」：確認して行ごと削除する（残量・履歴を持たないシンプル方式）
+async function foodDelete(id, kind){
+  const f = FOODS.find(x=>x.id===id);
+  const name = f ? f.name : 'この食材';
+  if(!confirm(kind==='used' ? '「'+name+'」を使いましたか？\nリストから削除します。' : '「'+name+'」を捨てますか？\nリストから削除します。')) return;
+  const r = await sb.from('fam_foods').delete().eq('id', id).eq('household_id', HID);
+  if(r.error){ console.error(r.error); toast('削除に失敗しました'); return; }
+  toast(kind==='used' ? '使いました 🎉' : '記録しました');
   await loadAll();
 }
 
@@ -1371,6 +1392,719 @@ async function invDeletePhoto(id){
 }
 function invToggleCompare(){ invCompare = !invCompare; draw(); }
 function invSetCmp(){ invCmpA = $('invCmpA').value; invCmpB = $('invCmpB').value; draw(); }
+
+
+// ============================================================
+// 8) こんだて（冷蔵庫連動の献立提案＋買い物リスト）
+// 9) レシート（写真で自動記録）／冷蔵庫の写真追加（認識待ち）
+// テーブル: fam_cook_list / fam_fridge_photos / fam_receipts
+// 写真（base64）は重いので、必要な画面を開いた時にだけ読み込む。
+// ============================================================
+let COOKLIST = [];          // fam_cook_list（買い物リスト）
+let cookTablesReady = true; // fam_cook_list が無い（SQL未実行）間は false
+let cookFilter = 'all';     // all / kid / quick / gout
+let cookDetailId = null;    // 開いているレシピの id
+let FRIDGEPHOTOS = [];      // fam_fridge_photos の認識待ち（pending）写真
+let fridgePhotosReady = true;
+let fridgePhotosFor = '';   // 写真を読み込み済みの household_id
+let RECEIPTS = [];          // fam_receipts（新しい順）
+let receiptsReady = true;   // fam_receipts が無い（SQL未実行）間は false
+let receiptsFor = '';       // レシートを読み込み済みの household_id
+let rcpMonth = '';          // レシートで選択中の月（YYYY-MM）
+
+// [COOKLOGIC-START] レシピDB・マッチング・集計（テスト対象）
+// tags: 'kid'=子どもOK（辛くない） / 'gout'=痛風配慮（内臓・魚卵・干物・イワシ・エビ多用を主材料にしない）
+// 時短は time<=15 で判定する。ings の b:1 は調味料・米などの基本品目（マッチング集計の対象外）。
+const RECIPES = [
+{id:'oyakodon',name:'親子丼',time:15,tags:['kid','gout'],ings:[
+ {n:'鶏もも肉',a:'1枚（300g）',w:['鶏もも','鶏肉','とり肉','チキン']},
+ {n:'卵',a:'3個',w:['卵','たまご','玉子']},
+ {n:'玉ねぎ',a:'1個',w:['玉ねぎ','たまねぎ','玉葱']},
+ {n:'ごはん',a:'2合分',b:1},
+ {n:'めんつゆ',a:'大さじ4',b:1}],
+ steps:['玉ねぎは薄切り、鶏肉は一口大に切る','フライパンにめんつゆと水100mlを煮立て、玉ねぎと鶏肉を入れて5分煮る','溶き卵を回し入れ、半熟になったら火を止める','ごはんにのせて完成']},
+{id:'omurice',name:'オムライス',time:25,tags:['kid'],ings:[
+ {n:'鶏もも肉',a:'200g',w:['鶏もも','鶏肉','とり肉','チキン']},
+ {n:'卵',a:'4個',w:['卵','たまご','玉子']},
+ {n:'玉ねぎ',a:'1/2個',w:['玉ねぎ','たまねぎ','玉葱']},
+ {n:'牛乳',a:'大さじ2',w:['牛乳','ミルク']},
+ {n:'ごはん',a:'2合分',b:1},
+ {n:'ケチャップ',a:'大さじ5',b:1},
+ {n:'バター',a:'20g',b:1}],
+ steps:['鶏肉と玉ねぎを炒める','ごはんとケチャップを加えてチキンライスにする','卵に牛乳を混ぜ、バターでふんわり焼く','ライスを包んでケチャップをかける']},
+{id:'yasaiitame',name:'野菜炒め',time:10,tags:['kid','gout'],ings:[
+ {n:'豚こま肉',a:'200g',w:['豚こま','豚肉','ぶた肉']},
+ {n:'キャベツ',a:'1/4個',w:['キャベツ']},
+ {n:'にんじん',a:'1/2本',w:['にんじん','人参']},
+ {n:'もやし',a:'1袋',w:['もやし']},
+ {n:'ピーマン',a:'2個',w:['ピーマン']},
+ {n:'塩こしょう',a:'少々',b:1},
+ {n:'醤油',a:'大さじ1',b:1}],
+ steps:['野菜は食べやすい大きさに切る','強火で豚肉を炒める','野菜を固い順に入れて炒める','塩こしょうと醤油で味付けする']},
+{id:'nikujaga',name:'肉じゃが',time:30,tags:['kid','gout'],ings:[
+ {n:'牛肉（または豚肉）',a:'200g',w:['牛肉','牛こま','豚肉','豚こま']},
+ {n:'じゃがいも',a:'4個',w:['じゃがいも','ジャガイモ','じゃが芋']},
+ {n:'玉ねぎ',a:'1個',w:['玉ねぎ','たまねぎ','玉葱']},
+ {n:'にんじん',a:'1本',w:['にんじん','人参']},
+ {n:'しらたき',a:'1袋',w:['しらたき','糸こんにゃく']},
+ {n:'醤油・砂糖・みりん・だし',a:'適量',b:1}],
+ steps:['材料を大きめに切る','肉を炒め、野菜を加える','だしと調味料を入れて20分煮る','火を止めて味をなじませる']},
+{id:'shogayaki',name:'豚の生姜焼き',time:15,tags:['kid','gout'],ings:[
+ {n:'豚ロース肉',a:'4枚',w:['豚ロース','豚肉']},
+ {n:'玉ねぎ',a:'1/2個',w:['玉ねぎ','たまねぎ','玉葱']},
+ {n:'キャベツ',a:'1/6個',w:['キャベツ']},
+ {n:'生姜',a:'1片',b:1},
+ {n:'醤油・酒・みりん',a:'適量',b:1}],
+ steps:['玉ねぎは薄切り、キャベツは千切りにする','豚肉を両面焼く','すりおろし生姜と調味料を加えてからめる','キャベツと一緒に盛り付ける']},
+{id:'karaage',name:'鶏の唐揚げ',time:30,tags:['kid'],ings:[
+ {n:'鶏もも肉',a:'600g',w:['鶏もも','鶏肉','とり肉','チキン']},
+ {n:'キャベツ',a:'1/6個',w:['キャベツ']},
+ {n:'片栗粉・小麦粉',a:'適量',b:1},
+ {n:'生姜・にんにく',a:'適量',b:1},
+ {n:'醤油・酒',a:'適量',b:1}],
+ steps:['鶏肉に醤油・酒・生姜で15分下味をつける','片栗粉と小麦粉をまぶす','170℃の油で4分揚げる','一度休ませ、二度揚げでカリッと仕上げる']},
+{id:'hamburger',name:'ハンバーグ',time:30,tags:['kid'],ings:[
+ {n:'合いびき肉',a:'400g',w:['合いびき','合挽き','ひき肉','挽肉']},
+ {n:'玉ねぎ',a:'1個',w:['玉ねぎ','たまねぎ','玉葱']},
+ {n:'卵',a:'1個',w:['卵','たまご','玉子']},
+ {n:'パン粉',a:'1/2カップ',w:['パン粉']},
+ {n:'牛乳',a:'大さじ3',w:['牛乳','ミルク']},
+ {n:'ケチャップ・ソース',a:'適量',b:1}],
+ steps:['玉ねぎを炒めて冷ます','材料をよくこねて形を作る','両面を焼いて蒸し焼き6分','ケチャップとソースを煮詰めてかける']},
+{id:'curry',name:'カレーライス',time:40,tags:['kid','gout'],ings:[
+ {n:'豚肉',a:'300g',w:['豚肉','豚こま','ぶた肉']},
+ {n:'じゃがいも',a:'3個',w:['じゃがいも','ジャガイモ','じゃが芋']},
+ {n:'玉ねぎ',a:'2個',w:['玉ねぎ','たまねぎ','玉葱']},
+ {n:'にんじん',a:'1本',w:['にんじん','人参']},
+ {n:'カレールウ',a:'1/2箱',w:['カレールウ','カレー']},
+ {n:'ごはん',a:'3合分',b:1}],
+ steps:['材料を切って炒める','水を加えて20分煮る','火を止めてルウを溶かす','とろみがつくまで5分煮て、ごはんにかける（子どもには甘口で）']},
+{id:'stew',name:'クリームシチュー',time:40,tags:['kid'],ings:[
+ {n:'鶏もも肉',a:'300g',w:['鶏もも','鶏肉','とり肉','チキン']},
+ {n:'じゃがいも',a:'3個',w:['じゃがいも','ジャガイモ','じゃが芋']},
+ {n:'にんじん',a:'1本',w:['にんじん','人参']},
+ {n:'玉ねぎ',a:'1個',w:['玉ねぎ','たまねぎ','玉葱']},
+ {n:'ブロッコリー',a:'1/2株',w:['ブロッコリー']},
+ {n:'牛乳',a:'200ml',w:['牛乳','ミルク']},
+ {n:'シチュールウ',a:'1/2箱',w:['シチュールウ','シチュー']}],
+ steps:['材料を食べやすく切る','鶏肉と野菜を炒める','水と牛乳で20分煮る','ルウを溶かし、ブロッコリーを加えて5分煮る']},
+{id:'yakisoba',name:'焼きそば',time:15,tags:['kid'],ings:[
+ {n:'焼きそば麺',a:'3玉',w:['焼きそば']},
+ {n:'豚こま肉',a:'150g',w:['豚こま','豚肉','ぶた肉']},
+ {n:'キャベツ',a:'1/4個',w:['キャベツ']},
+ {n:'もやし',a:'1袋',w:['もやし']},
+ {n:'にんじん',a:'1/3本',w:['にんじん','人参']},
+ {n:'付属のソース',a:'3袋',b:1}],
+ steps:['材料を切る','豚肉と野菜を炒める','麺と水少々を加えてほぐす','ソースで味付けする']},
+{id:'chahan',name:'チャーハン',time:10,tags:['kid','gout'],ings:[
+ {n:'卵',a:'2個',w:['卵','たまご','玉子']},
+ {n:'長ねぎ',a:'1/2本',w:['長ねぎ','長葱','ねぎ','ネギ']},
+ {n:'ハム',a:'4枚',w:['ハム']},
+ {n:'ごはん',a:'2合分',b:1},
+ {n:'醤油・塩こしょう',a:'適量',b:1}],
+ steps:['ねぎとハムを切る','強火で卵とごはんを炒める','ねぎとハムを加える','醤油を鍋肌から入れて仕上げる']},
+{id:'napolitan',name:'ナポリタン',time:20,tags:['kid'],ings:[
+ {n:'スパゲッティ',a:'300g',w:['スパゲッティ','パスタ']},
+ {n:'ウインナー',a:'5本',w:['ウインナー','ソーセージ']},
+ {n:'玉ねぎ',a:'1/2個',w:['玉ねぎ','たまねぎ','玉葱']},
+ {n:'ピーマン',a:'2個',w:['ピーマン']},
+ {n:'ケチャップ',a:'大さじ6',b:1},
+ {n:'バター',a:'10g',b:1}],
+ steps:['パスタを表示時間どおりゆでる','具材を炒める','ケチャップを炒めて酸味を飛ばす','パスタとバターをからめる']},
+{id:'meatsauce',name:'ミートソーススパゲッティ',time:30,tags:['kid'],ings:[
+ {n:'スパゲッティ',a:'300g',w:['スパゲッティ','パスタ']},
+ {n:'ひき肉',a:'250g',w:['ひき肉','挽肉','合いびき','合挽き']},
+ {n:'玉ねぎ',a:'1個',w:['玉ねぎ','たまねぎ','玉葱']},
+ {n:'にんじん',a:'1/2本',w:['にんじん','人参']},
+ {n:'トマト缶',a:'1缶',w:['トマト缶','ホールトマト','カットトマト']},
+ {n:'ケチャップ・コンソメ',a:'適量',b:1}],
+ steps:['野菜はみじん切りにする','ひき肉と野菜を炒める','トマト缶を加えて15分煮詰める','ゆでたパスタにかける']},
+{id:'mabodofu',name:'麻婆豆腐',time:15,tags:['gout'],ings:[
+ {n:'豚ひき肉',a:'150g',w:['豚ひき肉','ひき肉','挽肉']},
+ {n:'木綿豆腐',a:'1丁',w:['豆腐','木綿豆腐']},
+ {n:'長ねぎ',a:'1/2本',w:['長ねぎ','長葱','ねぎ','ネギ']},
+ {n:'豆板醤・味噌・醤油',a:'適量',b:1},
+ {n:'片栗粉',a:'大さじ1',b:1}],
+ steps:['豆腐は切って軽くゆでる','ひき肉を炒め、豆板醤を加える','水と調味料、豆腐を入れて煮る','水溶き片栗粉でとろみをつける']},
+{id:'huiguorou',name:'回鍋肉',time:20,tags:['gout'],ings:[
+ {n:'豚バラ肉',a:'200g',w:['豚バラ','豚肉']},
+ {n:'キャベツ',a:'1/4個',w:['キャベツ']},
+ {n:'ピーマン',a:'2個',w:['ピーマン']},
+ {n:'長ねぎ',a:'1/2本',w:['長ねぎ','長葱','ねぎ','ネギ']},
+ {n:'甜麺醤・豆板醤',a:'適量',b:1}],
+ steps:['キャベツはざく切りにする','豚肉を炒めて取り出す','野菜を強火で炒める','肉を戻し、合わせ調味料をからめる']},
+{id:'chinjao',name:'青椒肉絲',time:20,tags:['kid','gout'],ings:[
+ {n:'豚肉（細切り）',a:'200g',w:['豚肉','豚ロース','豚こま']},
+ {n:'ピーマン',a:'4個',w:['ピーマン']},
+ {n:'たけのこ水煮',a:'1袋',w:['たけのこ']},
+ {n:'オイスターソース・醤油',a:'適量',b:1},
+ {n:'片栗粉',a:'大さじ1',b:1}],
+ steps:['肉と野菜を細切りにする','肉に片栗粉をまぶして炒める','野菜を加えて強火で炒める','調味料をからめる']},
+{id:'gyoza',name:'餃子',time:45,tags:['kid'],ings:[
+ {n:'豚ひき肉',a:'300g',w:['豚ひき肉','ひき肉','挽肉']},
+ {n:'キャベツ',a:'1/4個',w:['キャベツ']},
+ {n:'ニラ',a:'1束',w:['ニラ','にら']},
+ {n:'餃子の皮',a:'30枚',w:['餃子の皮']},
+ {n:'長ねぎ',a:'1/2本',w:['長ねぎ','長葱','ねぎ','ネギ']},
+ {n:'生姜・にんにく',a:'適量',b:1}],
+ steps:['野菜はみじん切りで塩もみし、水気を絞る','肉と野菜を混ぜてあんを作る','皮で包む','焼いて水を加え蒸し焼きにし、最後にごま油でカリッと焼く']},
+{id:'harumaki',name:'春巻き',time:40,tags:['kid'],ings:[
+ {n:'豚肉',a:'150g',w:['豚肉','豚こま']},
+ {n:'春雨',a:'40g',w:['春雨','はるさめ']},
+ {n:'にんじん',a:'1/2本',w:['にんじん','人参']},
+ {n:'しいたけ',a:'3枚',w:['しいたけ','椎茸']},
+ {n:'春巻きの皮',a:'10枚',w:['春巻きの皮']},
+ {n:'オイスターソース',a:'大さじ1',b:1}],
+ steps:['具を炒めて冷ます','皮で巻く','170℃の油で揚げる','カラッと揚がったら完成']},
+{id:'sake_shio',name:'鮭の塩焼き',time:15,tags:['kid','gout'],ings:[
+ {n:'鮭',a:'4切れ',w:['鮭','さけ','サーモン']},
+ {n:'大根',a:'1/4本',w:['大根','だいこん']},
+ {n:'塩',a:'少々',b:1}],
+ steps:['鮭に塩をふって10分置く','水気を拭いて焼く','両面をこんがり焼く','大根おろしを添える']},
+{id:'saba_miso',name:'さばの味噌煮',time:25,tags:['kid','gout'],ings:[
+ {n:'さば',a:'4切れ',w:['さば','鯖']},
+ {n:'生姜',a:'1片',b:1},
+ {n:'味噌・酒・みりん・砂糖',a:'適量',b:1}],
+ steps:['さばに熱湯をかけて臭みを取る','煮汁を煮立てる','さばと生姜を入れて15分煮る','煮汁をからめる']},
+{id:'buri_teri',name:'ぶりの照り焼き',time:20,tags:['kid','gout'],ings:[
+ {n:'ぶり',a:'4切れ',w:['ぶり','ブリ']},
+ {n:'醤油・みりん・酒・砂糖',a:'適量',b:1},
+ {n:'小麦粉',a:'適量',b:1}],
+ steps:['ぶりに小麦粉を薄くまぶす','両面を焼く','調味料を加えて照りが出るまで煮からめる']},
+{id:'aji_nanban',name:'あじの南蛮漬け',time:30,tags:['kid','gout'],ings:[
+ {n:'あじ',a:'4尾',w:['あじ','アジ']},
+ {n:'玉ねぎ',a:'1/2個',w:['玉ねぎ','たまねぎ','玉葱']},
+ {n:'にんじん',a:'1/3本',w:['にんじん','人参']},
+ {n:'ピーマン',a:'1個',w:['ピーマン']},
+ {n:'酢・醤油・砂糖',a:'適量',b:1},
+ {n:'片栗粉',a:'適量',b:1}],
+ steps:['野菜は細切りにして漬け汁に浸す','あじに片栗粉をまぶして揚げる','熱いうちに漬け汁へ入れる','15分以上漬けて味をなじませる']},
+{id:'ebichili',name:'えびチリ',time:20,tags:[],ings:[
+ {n:'えび',a:'300g',w:['えび','海老','エビ']},
+ {n:'長ねぎ',a:'1/2本',w:['長ねぎ','長葱','ねぎ','ネギ']},
+ {n:'ケチャップ・豆板醤',a:'適量',b:1},
+ {n:'片栗粉',a:'大さじ1',b:1}],
+ steps:['えびは背わたを取り、片栗粉で洗う','えびを炒めて取り出す','ソースを煮立て、えびを戻す','ねぎのみじん切りを加える']},
+{id:'nikudofu',name:'肉豆腐',time:25,tags:['kid','gout'],ings:[
+ {n:'牛肉',a:'200g',w:['牛肉','牛こま']},
+ {n:'木綿豆腐',a:'1丁',w:['豆腐','木綿豆腐']},
+ {n:'長ねぎ',a:'1本',w:['長ねぎ','長葱','ねぎ','ネギ']},
+ {n:'醤油・砂糖・酒・だし',a:'適量',b:1}],
+ steps:['豆腐とねぎを切る','煮汁で牛肉を煮る','豆腐とねぎを加えて10分煮る']},
+{id:'sukiyaki',name:'すき焼き風煮',time:25,tags:['kid'],ings:[
+ {n:'牛肉',a:'300g',w:['牛肉','牛こま']},
+ {n:'白菜',a:'1/4株',w:['白菜','はくさい']},
+ {n:'木綿豆腐',a:'1丁',w:['豆腐','木綿豆腐']},
+ {n:'長ねぎ',a:'2本',w:['長ねぎ','長葱','ねぎ','ネギ']},
+ {n:'しいたけ',a:'4枚',w:['しいたけ','椎茸']},
+ {n:'しらたき',a:'1袋',w:['しらたき','糸こんにゃく']},
+ {n:'卵',a:'2個',w:['卵','たまご','玉子']},
+ {n:'割り下（醤油・砂糖・酒）',a:'適量',b:1}],
+ steps:['材料を食べやすく切る','割り下を煮立て牛肉を煮る','野菜と豆腐を加えて煮る','溶き卵につけて食べる']},
+{id:'hiyashabu',name:'冷しゃぶサラダ',time:15,tags:['kid','gout'],ings:[
+ {n:'豚ロース薄切り',a:'300g',w:['豚ロース','豚肉']},
+ {n:'レタス',a:'1/2個',w:['レタス']},
+ {n:'きゅうり',a:'1本',w:['きゅうり','胡瓜']},
+ {n:'トマト',a:'1個',w:['トマト']},
+ {n:'ごまだれ・ポン酢',a:'適量',b:1}],
+ steps:['豚肉をさっとゆでて冷ます','野菜を切って盛る','肉をのせてタレをかける']},
+{id:'tonjiru',name:'豚汁',time:30,tags:['kid','gout'],ings:[
+ {n:'豚こま肉',a:'150g',w:['豚こま','豚肉','ぶた肉']},
+ {n:'大根',a:'1/4本',w:['大根','だいこん']},
+ {n:'にんじん',a:'1/2本',w:['にんじん','人参']},
+ {n:'ごぼう',a:'1/2本',w:['ごぼう','牛蒡']},
+ {n:'じゃがいも',a:'1個',w:['じゃがいも','ジャガイモ','じゃが芋']},
+ {n:'長ねぎ',a:'1/2本',w:['長ねぎ','長葱','ねぎ','ネギ']},
+ {n:'味噌・だし',a:'適量',b:1}],
+ steps:['野菜を食べやすく切る','豚肉と野菜を炒める','だしで15分煮る','味噌を溶き入れる']},
+{id:'misoshiru',name:'豆腐とわかめの味噌汁',time:10,tags:['kid','gout'],ings:[
+ {n:'絹豆腐',a:'1/2丁',w:['豆腐','絹豆腐']},
+ {n:'わかめ（乾燥）',a:'大さじ2',w:['わかめ']},
+ {n:'長ねぎ',a:'1/4本',w:['長ねぎ','長葱','ねぎ','ネギ']},
+ {n:'味噌・だし',a:'適量',b:1}],
+ steps:['だしを温める','豆腐とわかめを入れる','味噌を溶き入れ、沸騰前に火を止める']},
+{id:'kenchin',name:'けんちん汁',time:30,tags:['kid','gout'],ings:[
+ {n:'大根',a:'1/4本',w:['大根','だいこん']},
+ {n:'にんじん',a:'1/2本',w:['にんじん','人参']},
+ {n:'ごぼう',a:'1/2本',w:['ごぼう','牛蒡']},
+ {n:'里芋',a:'4個',w:['里芋','さといも']},
+ {n:'木綿豆腐',a:'1/2丁',w:['豆腐','木綿豆腐']},
+ {n:'こんにゃく',a:'1/2枚',w:['こんにゃく']},
+ {n:'醤油・だし',a:'適量',b:1}],
+ steps:['野菜を切って炒める','だしを加えて20分煮る','豆腐を崩し入れる','醤油で味を整える']},
+{id:'potofu',name:'ポトフ',time:35,tags:['kid','gout'],ings:[
+ {n:'ウインナー',a:'6本',w:['ウインナー','ソーセージ']},
+ {n:'じゃがいも',a:'3個',w:['じゃがいも','ジャガイモ','じゃが芋']},
+ {n:'にんじん',a:'1本',w:['にんじん','人参']},
+ {n:'玉ねぎ',a:'1個',w:['玉ねぎ','たまねぎ','玉葱']},
+ {n:'キャベツ',a:'1/4個',w:['キャベツ']},
+ {n:'コンソメ',a:'2個',b:1}],
+ steps:['野菜は大きめに切る','水とコンソメで25分煮る','ウインナーを加えて5分煮る','塩こしょうで仕上げる']},
+{id:'clamchowder',name:'クラムチャウダー',time:30,tags:['kid','gout'],ings:[
+ {n:'あさり',a:'200g',w:['あさり','アサリ']},
+ {n:'じゃがいも',a:'2個',w:['じゃがいも','ジャガイモ','じゃが芋']},
+ {n:'玉ねぎ',a:'1/2個',w:['玉ねぎ','たまねぎ','玉葱']},
+ {n:'ベーコン',a:'3枚',w:['ベーコン']},
+ {n:'牛乳',a:'300ml',w:['牛乳','ミルク']},
+ {n:'小麦粉・バター',a:'適量',b:1}],
+ steps:['あさりは砂抜きする','ベーコンと野菜を炒める','あさりと水で煮て、牛乳を加える','とろみをつけて塩こしょうで整える']},
+{id:'kabocha',name:'かぼちゃの煮物',time:20,tags:['kid','gout'],ings:[
+ {n:'かぼちゃ',a:'1/4個',w:['かぼちゃ','南瓜']},
+ {n:'醤油・砂糖・みりん・だし',a:'適量',b:1}],
+ steps:['かぼちゃは一口大に切る','煮汁で落し蓋をして15分煮る','煮汁が少なくなるまで煮含める']},
+{id:'ohitashi',name:'ほうれん草のおひたし',time:10,tags:['kid','gout'],ings:[
+ {n:'ほうれん草',a:'1束',w:['ほうれん草','ほうれんそう']},
+ {n:'かつお節',a:'1パック',b:1},
+ {n:'醤油・だし',a:'適量',b:1}],
+ steps:['ほうれん草をゆでて冷水に取る','水気を絞って切る','だし醤油をかけ、かつお節をのせる']},
+{id:'kinpira',name:'きんぴらごぼう',time:15,tags:['kid','gout'],ings:[
+ {n:'ごぼう',a:'1本',w:['ごぼう','牛蒡']},
+ {n:'にんじん',a:'1/2本',w:['にんじん','人参']},
+ {n:'ごま油・醤油・砂糖・みりん',a:'適量',b:1},
+ {n:'白ごま',a:'少々',b:1}],
+ steps:['ごぼうとにんじんを細切りにする','ごま油で炒める','調味料を加えて煮詰める','白ごまをふる']},
+{id:'hijiki',name:'ひじきの煮物',time:25,tags:['kid','gout'],ings:[
+ {n:'ひじき（乾燥）',a:'20g',w:['ひじき']},
+ {n:'大豆水煮',a:'100g',w:['大豆']},
+ {n:'にんじん',a:'1/2本',w:['にんじん','人参']},
+ {n:'油揚げ',a:'1枚',w:['油揚げ','あぶらあげ']},
+ {n:'醤油・砂糖・だし',a:'適量',b:1}],
+ steps:['ひじきは水で戻す','材料を炒める','だしと調味料で15分煮る','煮汁が少なくなるまで煮る']},
+{id:'chikuzenni',name:'筑前煮',time:40,tags:['kid','gout'],ings:[
+ {n:'鶏もも肉',a:'250g',w:['鶏もも','鶏肉','とり肉','チキン']},
+ {n:'れんこん',a:'1節',w:['れんこん','蓮根']},
+ {n:'にんじん',a:'1本',w:['にんじん','人参']},
+ {n:'ごぼう',a:'1/2本',w:['ごぼう','牛蒡']},
+ {n:'こんにゃく',a:'1枚',w:['こんにゃく']},
+ {n:'しいたけ',a:'4枚',w:['しいたけ','椎茸']},
+ {n:'里芋',a:'4個',w:['里芋','さといも']},
+ {n:'醤油・砂糖・だし',a:'適量',b:1}],
+ steps:['材料を乱切りにする','鶏肉と野菜を炒める','だしと調味料で25分煮る','照りが出るまで煮詰める']},
+{id:'takikomi',name:'炊き込みご飯',time:15,tags:['kid','gout'],ings:[
+ {n:'鶏もも肉',a:'150g',w:['鶏もも','鶏肉','とり肉','チキン']},
+ {n:'ごぼう',a:'1/2本',w:['ごぼう','牛蒡']},
+ {n:'にんじん',a:'1/2本',w:['にんじん','人参']},
+ {n:'しいたけ',a:'3枚',w:['しいたけ','椎茸']},
+ {n:'油揚げ',a:'1枚',w:['油揚げ','あぶらあげ']},
+ {n:'米',a:'2合',b:1},
+ {n:'醤油・酒・だし',a:'適量',b:1}],
+ steps:['具を小さく切る','米と調味料、具を炊飯器に入れる','炊き上がったら蒸らして混ぜる']},
+{id:'okonomiyaki',name:'お好み焼き',time:25,tags:['kid'],ings:[
+ {n:'豚バラ肉',a:'150g',w:['豚バラ','豚肉']},
+ {n:'キャベツ',a:'1/3個',w:['キャベツ']},
+ {n:'卵',a:'2個',w:['卵','たまご','玉子']},
+ {n:'お好み焼き粉',a:'200g',w:['お好み焼き粉']},
+ {n:'ソース・マヨネーズ',a:'適量',b:1},
+ {n:'青のり・かつお節',a:'適量',b:1}],
+ steps:['キャベツは千切りにする','粉・卵・水とキャベツを混ぜる','豚肉をのせて両面焼く','ソースとマヨネーズをかける']},
+{id:'yakiudon',name:'焼きうどん',time:15,tags:['kid'],ings:[
+ {n:'うどん',a:'2玉',w:['うどん']},
+ {n:'豚こま肉',a:'100g',w:['豚こま','豚肉','ぶた肉']},
+ {n:'キャベツ',a:'1/6個',w:['キャベツ']},
+ {n:'にんじん',a:'1/3本',w:['にんじん','人参']},
+ {n:'醤油・ソース',a:'適量',b:1},
+ {n:'かつお節',a:'1パック',b:1}],
+ steps:['材料を切る','肉と野菜を炒める','うどんと水少々を加えて炒める','味付けしてかつお節をのせる']},
+{id:'tuna_pasta',name:'ツナとキャベツのパスタ',time:15,tags:['kid','gout'],ings:[
+ {n:'スパゲッティ',a:'200g',w:['スパゲッティ','パスタ']},
+ {n:'ツナ缶',a:'1缶',w:['ツナ']},
+ {n:'キャベツ',a:'1/6個',w:['キャベツ']},
+ {n:'醤油・バター',a:'適量',b:1}],
+ steps:['パスタをゆでる（キャベツも一緒にゆでる）','ツナを油ごとフライパンに入れる','パスタとキャベツをからめる','醤油とバターで味付けする']},
+{id:'atsuage',name:'厚揚げステーキ',time:15,tags:['kid','gout'],ings:[
+ {n:'厚揚げ',a:'2枚',w:['厚揚げ','あつあげ']},
+ {n:'長ねぎ',a:'1/2本',w:['長ねぎ','長葱','ねぎ','ネギ']},
+ {n:'大根',a:'1/6本',w:['大根','だいこん']},
+ {n:'生姜・醤油',a:'適量',b:1}],
+ steps:['厚揚げは熱湯で油抜きする','両面をこんがり焼く','ねぎと大根おろしをのせ、醤油をかける']},
+{id:'nasu_miso',name:'なすの味噌炒め',time:15,tags:['kid','gout'],ings:[
+ {n:'なす',a:'3本',w:['なす','茄子']},
+ {n:'ピーマン',a:'2個',w:['ピーマン']},
+ {n:'味噌・砂糖・みりん',a:'適量',b:1},
+ {n:'ごま油',a:'大さじ1',b:1}],
+ steps:['なすとピーマンを乱切りにする','なすを多めの油で炒める','ピーマンを加える','合わせ味噌をからめる']},
+{id:'goya',name:'ゴーヤチャンプルー',time:20,tags:['gout'],ings:[
+ {n:'ゴーヤ',a:'1本',w:['ゴーヤ','ごーや']},
+ {n:'木綿豆腐',a:'1丁',w:['豆腐','木綿豆腐']},
+ {n:'卵',a:'2個',w:['卵','たまご','玉子']},
+ {n:'豚こま肉',a:'150g',w:['豚こま','豚肉','ぶた肉']},
+ {n:'かつお節・醤油',a:'適量',b:1}],
+ steps:['ゴーヤは薄切りにして塩もみする','豆腐を焼いて取り出す','豚肉とゴーヤを炒める','豆腐と卵を戻して仕上げる']},
+{id:'iwashi',name:'いわしの蒲焼き',time:20,tags:['kid'],ings:[
+ {n:'いわし',a:'6尾',w:['いわし','イワシ','鰯']},
+ {n:'小麦粉',a:'適量',b:1},
+ {n:'醤油・みりん・砂糖',a:'適量',b:1},
+ {n:'白ごま',a:'少々',b:1}],
+ steps:['いわしは手開きにして小麦粉をまぶす','両面を焼く','タレを煮詰めてからめる','白ごまをふる']},
+{id:'rebanira',name:'レバニラ炒め',time:15,tags:[],ings:[
+ {n:'豚レバー',a:'250g',w:['レバー']},
+ {n:'ニラ',a:'1束',w:['ニラ','にら']},
+ {n:'もやし',a:'1袋',w:['もやし']},
+ {n:'生姜・醤油・酒',a:'適量',b:1}],
+ steps:['レバーは血抜きして下味をつける','レバーを炒めて取り出す','もやしとニラを炒める','レバーを戻して味付けする']},
+{id:'tarako_pasta',name:'たらこパスタ',time:15,tags:['kid'],ings:[
+ {n:'スパゲッティ',a:'200g',w:['スパゲッティ','パスタ']},
+ {n:'たらこ',a:'2腹',w:['たらこ','タラコ']},
+ {n:'牛乳',a:'大さじ2',w:['牛乳','ミルク']},
+ {n:'バター',a:'20g',b:1},
+ {n:'のり',a:'少々',b:1}],
+ steps:['パスタを表示時間どおりゆでる','たらこは皮を取ってバターと混ぜる','パスタと牛乳をからめる','刻みのりをのせる']},
+{id:'himono',name:'あじの開き焼き',time:10,tags:['kid'],ings:[
+ {n:'あじの開き',a:'2枚',w:['あじの開き','干物','ひもの']},
+ {n:'大根',a:'1/6本',w:['大根','だいこん']}],
+ steps:['あじの開きを焼く','皮目をパリッと焼き上げる','大根おろしを添える']},
+{id:'sanma',name:'さんまの塩焼き',time:15,tags:['kid','gout'],ings:[
+ {n:'さんま',a:'4尾',w:['さんま','サンマ','秋刀魚']},
+ {n:'大根',a:'1/4本',w:['大根','だいこん']},
+ {n:'塩',a:'少々',b:1}],
+ steps:['さんまに塩をふって10分置く','強火で両面を焼く','大根おろしと醤油で食べる']},
+];
+// 在庫（fam_foods の active 行）から食材名リストを作る
+function cookStockNames(foods){
+  return (foods || []).filter(f => f.status === 'active').map(f => String(f.name || '').trim()).filter(Boolean);
+}
+// 食材1つが在庫にあるか（在庫名にマッチ語が含まれる／マッチ語に在庫名が含まれる、の双方向で照合）
+function cookIngHas(ing, stockNames){
+  const ws = ing.w || [ing.n];
+  return stockNames.some(s => ws.some(x => s.includes(x) || (s.length >= 2 && x.includes(s))));
+}
+// レシピと在庫のマッチ結果（b:1 の基本品目は集計対象外）
+function cookMatch(recipe, stockNames){
+  const counted = recipe.ings.filter(i => !i.b);
+  const have = [], miss = [];
+  counted.forEach(i => (cookIngHas(i, stockNames) ? have : miss).push(i));
+  return { have, miss, total: counted.length, score: counted.length ? have.length / counted.length : 0 };
+}
+// 絞り込み＋在庫が多い順に並べ替え（同点は不足が少ない順→短時間順）
+function cookRank(recipes, stockNames, filter){
+  return recipes
+    .filter(r => !filter || filter === 'all' || (filter === 'quick' ? r.time <= 15 : (r.tags || []).includes(filter)))
+    .map(r => ({ r, m: cookMatch(r, stockNames) }))
+    .sort((a, b) => (b.m.have.length - a.m.have.length) || (a.m.miss.length - b.m.miss.length) || (a.r.time - b.r.time));
+}
+// 不足食材の名前だけを抽出（買い物リスト追加用）
+function cookMissingItems(recipe, stockNames){ return cookMatch(recipe, stockNames).miss.map(i => i.n); }
+// 写真圧縮後のサイズ計算（長辺 max に合わせる）
+function cookFitSize(w, h, max){
+  if(w <= max && h <= max) return [w, h];
+  const r = max / Math.max(w, h);
+  return [Math.max(1, Math.round(w * r)), Math.max(1, Math.round(h * r))];
+}
+// base64 data URL（画像）かどうか
+function cookIsDataUrl(s){ return typeof s === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s); }
+// 冷蔵庫写真の保存データ（認識待ち pending で登録）
+function fridgePhotoRow(householdId, dataUrl){ return { household_id: householdId, image_data: dataUrl, status: 'pending' }; }
+// レシート写真の保存データ（読み取り待ち pending で登録）
+function receiptPhotoRow(householdId, dataUrl){ return { household_id: householdId, image_data: dataUrl, status: 'pending' }; }
+// レシートの月キー（記録日が無ければ登録日で代用）
+function rcpMonthOf(r){
+  const d = r.receipt_date || (r.created_at ? String(r.created_at).slice(0, 10) : '');
+  return d ? String(d).slice(0, 7) : '';
+}
+function rcpMonthLabel(ym){ const p = String(ym || '').split('-'); return p.length === 2 ? p[0] + '年' + Number(p[1]) + '月' : String(ym || ''); }
+// 月ごとの合計金額（記録済み done のみ）
+function rcpMonthTotal(receipts, ym){
+  return (receipts || []).filter(r => r.status === 'done' && rcpMonthOf(r) === ym)
+    .reduce((s, r) => s + (Number(r.total_amount) || 0), 0);
+}
+// 選べる月の一覧（記録済みの月＋今月、新しい順）
+function rcpMonths(receipts){
+  const set = new Set([todayStr().slice(0, 7)]);
+  (receipts || []).forEach(r => { if(r.status === 'done'){ const m = rcpMonthOf(r); if(m) set.add(m); } });
+  return [...set].sort().reverse();
+}
+// レシートの品目JSONを配列に（壊れていても落とさない）
+function rcpParseItems(json){
+  if(!json) return [];
+  try{
+    const a = JSON.parse(json);
+    if(!Array.isArray(a)) return [];
+    return a.map(x => typeof x === 'string'
+      ? { name: x, price: null }
+      : { name: String((x && (x.name ?? x.item)) ?? ''), price: (x && x.price != null) ? Number(x.price) : null }
+    ).filter(x => x.name);
+  }catch(e){ return []; }
+}
+// [COOKLOGIC-END]
+
+// ---------- 写真の圧縮（冷蔵庫・レシート共通、長辺 max px の JPEG data URL にする） ----------
+function compressPhoto(file, maxSide){
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const wh = cookFitSize(img.width, img.height, maxSide || 1000);
+      const c = document.createElement('canvas'); c.width = wh[0]; c.height = wh[1];
+      c.getContext('2d').drawImage(img, 0, 0, wh[0], wh[1]);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/jpeg', 0.8));
+    };
+    img.onerror = reject;
+    img.src = url;
+  });
+}
+
+// ============================================================
+// 冷蔵庫：写真で追加（認識待ち）
+// ============================================================
+function foodsAfterRender(){ loadFridgePhotos(); }
+async function loadFridgePhotos(){
+  if(fridgePhotosFor === HID) return;
+  fridgePhotosFor = HID; // 読み込み中フラグ（失敗しても自動では再試行しない）
+  const r = await sb.from('fam_fridge_photos').select('*').eq('household_id', HID).eq('status', 'pending').order('created_at', { ascending: false });
+  if(r.error){ console.error(r.error); fridgePhotosReady = false; FRIDGEPHOTOS = []; }
+  else { fridgePhotosReady = true; FRIDGEPHOTOS = r.data || []; }
+  if(tab === 'foods') draw();
+}
+function fridgePhotoHtml(){
+  let h = '<div class="box"><b>📷 写真で食材を追加</b>'
+    + '<p class="sub">食材やレシートの写真を送ると、内容を確認して自動で冷蔵庫に登録されます。登録されるまでは下の「認識待ち」に残ります。</p>';
+  if(!fridgePhotosReady){
+    h += '<p class="sub" style="color:var(--dg);font-weight:700">写真の保存先がまだ準備できていません。Supabase の SQL Editor で「cook-tables.sql」を1回実行してください。</p>';
+  } else {
+    h += '<input id="fr_cam" type="file" accept="image/*" capture="environment" style="display:none" onchange="fridgePhotoPicked(this)">'
+      + '<input id="fr_pick" type="file" accept="image/*" style="display:none" onchange="fridgePhotoPicked(this)">'
+      + '<div class="row"><button onclick="document.getElementById(\'fr_cam\').click()">📷 カメラで撮る</button>'
+      + '<button class="g" onclick="document.getElementById(\'fr_pick\').click()">🖼 写真を選ぶ</button></div>';
+    if(FRIDGEPHOTOS.length){
+      h += '<p class="sub" style="margin-top:12px">⏳ 認識待ちの写真（' + FRIDGEPHOTOS.length + '件）</p>'
+        + '<div class="pend-photos">' + FRIDGEPHOTOS.map(p =>
+            '<figure><img src="' + p.image_data + '" alt="認識待ちの写真"><figcaption>認識待ち</figcaption>'
+            + '<button class="danger" onclick="fridgePhotoDelete(\'' + p.id + '\')">削除</button></figure>'
+          ).join('') + '</div>';
+    } else {
+      h += '<p class="sub" style="margin-top:8px">認識待ちの写真はありません</p>';
+    }
+  }
+  return h + '</div>';
+}
+async function fridgePhotoPicked(input){
+  const file = input.files && input.files[0];
+  input.value = '';
+  if(!file) return;
+  let dataUrl;
+  try{ dataUrl = await compressPhoto(file, 1000); }
+  catch(e){ console.error(e); toast('写真を読み込めませんでした'); return; }
+  const { error } = await sb.from('fam_fridge_photos').insert(fridgePhotoRow(HID, dataUrl));
+  if(error){ console.error(error); fridgePhotosReady = false; toast('写真を保存できませんでした'); draw(); return; }
+  fridgePhotosFor = '';
+  toast('写真を送りました（認識待ち）');
+  await loadFridgePhotos();
+  if(tab === 'foods') draw();
+}
+async function fridgePhotoDelete(id){
+  if(!confirm('この写真を消しますか？')) return;
+  const { error } = await sb.from('fam_fridge_photos').delete().eq('id', id).eq('household_id', HID);
+  if(error){ console.error(error); toast('消せませんでした'); return; }
+  FRIDGEPHOTOS = FRIDGEPHOTOS.filter(p => p.id !== id);
+  draw();
+  toast('消しました');
+}
+
+// ============================================================
+// こんだて（献立提案＋買い物リスト）
+// ============================================================
+function cookStock(){ return cookStockNames(FOODS); }
+function cookTagBadges(r){
+  let t = '';
+  if((r.tags || []).includes('kid')) t += '<span class="badge" style="background:var(--ac)">🧒 子どもOK</span> ';
+  if((r.tags || []).includes('gout')) t += '<span class="badge" style="background:#4dabf7">💧 痛風配慮</span>';
+  return t;
+}
+function cookFilterChips(){
+  const fs = [['all', 'すべて'], ['kid', '🧒 子どもOK'], ['quick', '⏱ 時短15分以内'], ['gout', '💧 痛風配慮']];
+  return fs.map(([k, l]) => '<span class="chip' + (cookFilter === k ? ' on' : '') + '" onclick="cookSetFilter(\'' + k + '\')">' + l + '</span>').join('');
+}
+function cookSetFilter(k){ cookFilter = k; cookDetailId = null; draw(); }
+function cookOpen(id){ cookDetailId = id; draw(); window.scrollTo(0, 0); }
+function cookBack(){ cookDetailId = null; draw(); }
+function viewCook(){
+  const stock = cookStock();
+  let h = '<h2 style="margin:10px 0 2px">🍳 こんだて</h2><p class="sub">冷蔵庫にある食材から、作れる料理を提案します（調味料・米など基本のものはおうちにある前提）。</p>';
+  if(!cookTablesReady){
+    h += '<div class="box"><b>買い物リストの準備がまだです</b><p class="sub">買い物リストと写真の保存を使うには、Supabase の SQL Editor で「cook-tables.sql」を1回実行してください。献立の提案はこのまま使えます。</p></div>';
+  }
+  if(cookDetailId){
+    const r = RECIPES.find(x => x.id === cookDetailId);
+    if(r) return h + cookDetailHtml(r, stock);
+    cookDetailId = null;
+  }
+  h += '<div class="box"><b>🧊 冷蔵庫にある食材（' + stock.length + '品）</b>'
+    + (stock.length
+      ? '<div class="row" style="margin-top:6px">' + stock.map(s => '<span class="chip" style="cursor:default">' + esc(s) + '</span>').join('') + '</div>'
+      : '<p class="sub">冷蔵庫に登録された食材がありません。「冷蔵庫」タブから食材を登録すると、作れる料理が上に来ます。</p>')
+    + '</div>';
+  h += '<div class="row" style="margin:10px 0 2px">' + cookFilterChips() + '</div>';
+  h += cookRank(RECIPES, stock, cookFilter).map(({ r, m }) => cookCardHtml(r, m)).join('');
+  h += cookListHtml();
+  return h;
+}
+function cookCardHtml(r, m){
+  const label = m.miss.length === 0
+    ? '<b style="color:var(--ac)">✅ 今ある食材で作れる</b>'
+    : '<b style="color:var(--warn)">あと' + m.miss.length + '品で作れる</b>';
+  return '<div class="card" style="cursor:pointer" onclick="cookOpen(\'' + r.id + '\')">'
+    + '<div class="row" style="justify-content:space-between;flex-wrap:nowrap"><span class="big">' + esc(r.name) + '</span><span class="sub">⏱ 約' + r.time + '分</span></div>'
+    + '<div style="margin:4px 0">' + cookTagBadges(r) + '</div>'
+    + '<div>' + label + '<span class="sub">（材料' + m.total + '品中 ' + m.have.length + '品あり）</span></div></div>';
+}
+function cookDetailHtml(r, stock){
+  const m = cookMatch(r, stock);
+  let h = '<div class="row"><button class="g" onclick="cookBack()">← 一覧にもどる</button></div>'
+    + '<div class="box"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><span class="big">' + esc(r.name) + '</span><span class="sub">⏱ 約' + r.time + '分</span></div>'
+    + '<div style="margin:4px 0">' + cookTagBadges(r) + '</div>'
+    + (m.miss.length === 0
+      ? '<p><b style="color:var(--ac)">✅ 今ある食材で作れます</b></p>'
+      : '<p><b style="color:var(--warn)">あと' + m.miss.length + '品で作れます</b></p>')
+    + '<b>材料</b>'
+    + r.ings.map(i => {
+        const mark = i.b
+          ? '<span class="sub">基本の品目</span>'
+          : (cookIngHas(i, stock)
+            ? '<span style="color:var(--ac);font-weight:800">✓ 在庫あり</span>'
+            : '<span style="color:var(--dg);font-weight:800">✗ なし</span>');
+        return '<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding:6px 0;flex-wrap:nowrap"><span>' + esc(i.n) + ' <span class="sub">' + esc(i.a) + '</span></span>' + mark + '</div>';
+      }).join('')
+    + '<b style="display:block;margin-top:12px">作り方</b>'
+    + '<ol style="margin:6px 0 0;padding-left:22px;line-height:1.7">' + r.steps.map(s => '<li>' + esc(s) + '</li>').join('') + '</ol>'
+    + (m.miss.length
+      ? '<div class="row" style="margin-top:14px"><button onclick="cookAddMissing(\'' + r.id + '\')" style="flex:1">🛒 足りない食材を買い物リストに追加（' + m.miss.length + '品）</button></div>'
+      : '')
+    + '</div>';
+  h += cookListHtml();
+  return h;
+}
+function cookListHtml(){
+  let h = '<div class="box"><b>🛒 買い物リスト</b>';
+  if(!cookTablesReady){
+    return h + '<p class="sub">買い物リストは「cook-tables.sql」の実行後に使えます。</p></div>';
+  }
+  if(!COOKLIST.length) h += '<p class="sub">買い物リストは空です。レシピ詳細の「足りない食材を追加」から入れられます。</p>';
+  h += COOKLIST.map(it =>
+    '<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding:7px 0;flex-wrap:nowrap">'
+    + '<label style="display:flex;gap:8px;align-items:center;margin:0;font-weight:400;font-size:1rem"><input type="checkbox" style="width:22px;height:22px;flex:0 0 auto" ' + (it.done ? 'checked' : '') + ' onchange="cookToggleItem(\'' + it.id + '\',this.checked)"><span' + (it.done ? ' style="text-decoration:line-through;color:var(--sub)"' : '') + '>' + esc(it.item) + '</span></label>'
+    + '<button class="danger" onclick="cookDeleteItem(\'' + it.id + '\')">削除</button></div>'
+  ).join('');
+  h += '<label>手動で追加</label><div class="row" style="flex-wrap:nowrap"><input id="ck_new" placeholder="例: 牛乳"><button onclick="cookAddItem()">追加</button></div>';
+  return h + '</div>';
+}
+async function loadCookList(){
+  const r = await sb.from('fam_cook_list').select('*').eq('household_id', HID).order('created_at');
+  if(r.error){ console.error(r.error); cookTablesReady = false; COOKLIST = []; }
+  else { COOKLIST = r.data || []; cookTablesReady = true; }
+  if(tab === 'cook') draw();
+}
+async function cookAddMissing(recipeId){
+  const r = RECIPES.find(x => x.id === recipeId);
+  if(!r) return;
+  if(!cookTablesReady){ toast('先に「cook-tables.sql」を実行してください'); return; }
+  const miss = cookMissingItems(r, cookStock());
+  const existing = new Set(COOKLIST.filter(x => !x.done).map(x => x.item));
+  const add = miss.filter(n => !existing.has(n));
+  if(!add.length){ toast('足りない食材は全部リストに入っています'); return; }
+  const { error } = await sb.from('fam_cook_list').insert(add.map(item => ({ household_id: HID, item, done: false })));
+  if(error){ console.error(error); toast('追加に失敗しました'); return; }
+  toast(add.length + '品を買い物リストに追加しました');
+  await loadCookList();
+}
+async function cookAddItem(){
+  const v = $('ck_new').value.trim();
+  if(!v){ toast('品名を入力してください'); return; }
+  const { error } = await sb.from('fam_cook_list').insert({ household_id: HID, item: v, done: false });
+  if(error){ console.error(error); toast('追加に失敗しました'); return; }
+  await loadCookList();
+}
+async function cookToggleItem(id, done){
+  const { error } = await sb.from('fam_cook_list').update({ done }).eq('id', id).eq('household_id', HID);
+  if(error){ console.error(error); toast('更新に失敗しました'); draw(); return; }
+  const it = COOKLIST.find(x => x.id === id);
+  if(it) it.done = done;
+  draw();
+}
+async function cookDeleteItem(id){
+  const { error } = await sb.from('fam_cook_list').delete().eq('id', id).eq('household_id', HID);
+  if(error){ console.error(error); toast('削除に失敗しました'); return; }
+  COOKLIST = COOKLIST.filter(x => x.id !== id);
+  draw();
+}
+
+// ============================================================
+// レシート（写真で自動記録）
+// ============================================================
+function rcpAfterRender(){ loadReceipts(); }
+async function loadReceipts(){
+  if(receiptsFor === HID) return;
+  receiptsFor = HID; // 読み込み中フラグ（失敗しても自動では再試行しない）
+  const r = await sb.from('fam_receipts').select('*').eq('household_id', HID).order('created_at', { ascending: false });
+  if(r.error){ console.error(r.error); receiptsReady = false; RECEIPTS = []; }
+  else { receiptsReady = true; RECEIPTS = r.data || []; }
+  if(tab === 'receipts') draw();
+}
+function viewReceipts(){
+  let h = '<h2 style="margin:10px 0 2px">🧾 レシート</h2><p class="sub">レシートの写真を撮ると、店名・日付・金額が自動で記録されます。</p>';
+  if(!receiptsReady){
+    return h + '<div class="box"><b>準備がまだ終わっていません</b><p class="sub">この機能を使うには、Supabase の SQL Editor で「cook-tables.sql」を1回実行してください。実行後に開き直すと使えるようになります。</p></div>';
+  }
+  const months = rcpMonths(RECEIPTS);
+  const ym = (rcpMonth && months.includes(rcpMonth)) ? rcpMonth : months[0];
+  const done = RECEIPTS.filter(r => r.status === 'done' && rcpMonthOf(r) === ym);
+  const pending = RECEIPTS.filter(r => r.status === 'pending');
+  h += '<div class="box"><b>💰 月の合計</b>'
+    + '<div class="row" style="margin-top:8px;flex-wrap:nowrap"><select id="rcp_month" onchange="rcpMonth=this.value;draw()" style="max-width:180px">'
+    + months.map(m => '<option value="' + m + '"' + (m === ym ? ' selected' : '') + '>' + rcpMonthLabel(m) + '</option>').join('') + '</select>'
+    + '<span class="big">¥' + rcpMonthTotal(RECEIPTS, ym).toLocaleString('ja-JP') + '</span><span class="sub">（' + done.length + '件）</span></div></div>';
+  if(pending.length){
+    h += '<div class="box"><b>⏳ 読み取り待ち（' + pending.length + '件）</b>'
+      + '<div class="pend-photos">' + pending.map(p =>
+          '<figure><img src="' + p.image_data + '" alt="読み取り待ちのレシート"><figcaption>読み取り待ち</figcaption>'
+          + '<button class="danger" onclick="rcpDelete(\'' + p.id + '\')">削除</button></figure>'
+        ).join('') + '</div></div>';
+  }
+  h += '<div class="box"><b>📷 レシートを追加</b>'
+    + '<input id="rcp_cam" type="file" accept="image/*" capture="environment" style="display:none" onchange="rcpPhotoPicked(this)">'
+    + '<input id="rcp_pick" type="file" accept="image/*" style="display:none" onchange="rcpPhotoPicked(this)">'
+    + '<div class="row"><button onclick="document.getElementById(\'rcp_cam\').click()">📷 カメラで撮る</button>'
+    + '<button class="g" onclick="document.getElementById(\'rcp_pick\').click()">🖼 写真を選ぶ</button></div></div>';
+  h += '<div class="box"><b>🧾 ' + rcpMonthLabel(ym) + 'のレシート</b>'
+    + (done.length ? done.map(rc => rcpCardHtml(rc)).join('') : '<p class="sub">この月のレシートはまだありません。</p>')
+    + '</div>';
+  return h;
+}
+function rcpCardHtml(rc){
+  const items = rcpParseItems(rc.items_json);
+  return '<div class="card"><div class="row" style="flex-wrap:nowrap;align-items:flex-start">'
+    + '<img class="rcp-thumb" src="' + rc.image_data + '" alt="レシート写真">'
+    + '<div style="flex:1;min-width:0"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><span class="big">' + esc(rc.store_name || '（店名なし）') + '</span>'
+    + '<span class="big">¥' + (Number(rc.total_amount) || 0).toLocaleString('ja-JP') + '</span></div>'
+    + '<div class="sub">' + (rc.receipt_date ? fmtDate(rc.receipt_date) : '日付なし') + '</div>'
+    + (items.length
+      ? '<div style="margin-top:4px">' + items.map(it => '<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding:3px 0"><span>' + esc(it.name) + '</span>' + (it.price != null ? '<span>¥' + Number(it.price).toLocaleString('ja-JP') + '</span>' : '') + '</div>').join('') + '</div>'
+      : '')
+    + '<div class="row" style="margin-top:8px"><button class="danger" onclick="rcpDelete(\'' + rc.id + '\')">削除</button></div>'
+    + '</div></div></div>';
+}
+async function rcpPhotoPicked(input){
+  const file = input.files && input.files[0];
+  input.value = '';
+  if(!file) return;
+  let dataUrl;
+  try{ dataUrl = await compressPhoto(file, 1000); }
+  catch(e){ console.error(e); toast('写真を読み込めませんでした'); return; }
+  const { error } = await sb.from('fam_receipts').insert(receiptPhotoRow(HID, dataUrl));
+  if(error){ console.error(error); receiptsReady = false; toast('写真を保存できませんでした'); draw(); return; }
+  receiptsFor = '';
+  toast('レシートを送りました（読み取り待ち）');
+  await loadReceipts();
+  if(tab === 'receipts') draw();
+}
+async function rcpDelete(id){
+  if(!confirm('このレシートを消しますか？')) return;
+  const { error } = await sb.from('fam_receipts').delete().eq('id', id).eq('household_id', HID);
+  if(error){ console.error(error); toast('消せませんでした'); return; }
+  RECEIPTS = RECEIPTS.filter(r => r.id !== id);
+  draw();
+  toast('消しました');
+}
 
 // ============================================================
 // 起動（保存済みセッションの復元）
