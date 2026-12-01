@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>英語クエスト</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
+<style>
+:root{--bg:#e6f3ff;--card:#fff;--ink:#1d2b53;--mut:#5b6a92;--blue:#3a86ff;--sun:#ffc933;--coral:#ff5d73;--mint:#1fb5a5;--line:#cfe0f5;--ok:#d9f7ec;--ng:#ffe0e5;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12172b;--card:#1e2545;--ink:#eef1ff;--mut:#a3aed4;--line:#33406d;--ok:#12483f;--ng:#58213a;color-scheme:dark}}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Zen Maru Gothic","Hiragino Maru Gothic ProN","Yu Gothic",sans-serif;background:var(--bg);color:var(--ink);font-weight:500;line-height:1.6}
+#top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--blue);color:#fff;padding:8px 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#lv{background:var(--sun);color:#3b2a00;font-weight:900;border-radius:20px;padding:2px 12px}
+#xp{flex:1;min-width:90px;height:14px;background:rgba(255,255,255,.35);border-radius:10px;overflow:hidden}
+#xpb{height:100%;width:0;background:var(--sun);transition:width .4s}
+.chip{font-weight:900;white-space:nowrap}
+#snd{background:none;border:0;font-size:20px;cursor:pointer;padding:0}
+nav{display:flex;gap:6px;padding:10px 12px 0;max-width:760px;margin:auto}
+nav button{flex:1;padding:10px 4px;border:0;border-radius:14px 14px 0 0;background:var(--line);color:var(--mut);font:inherit;font-weight:900;cursor:pointer}
+nav button.on{background:var(--card);color:var(--blue)}
+main{max-width:760px;margin:auto;padding:0 12px 40px}
+section{background:var(--card);border-radius:0 0 18px 18px;padding:16px;min-height:60vh}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.pill{border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:20px;padding:6px 12px;font:inherit;font-weight:700;cursor:pointer}
+.pill.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn{border:0;border-radius:14px;padding:12px 18px;font:inherit;font-weight:900;color:#fff;background:var(--mint);box-shadow:0 4px 0 rgba(0,0,0,.2);cursor:pointer}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.2)}
+.btn.o{background:var(--coral)}.btn.b{background:var(--blue)}
+.big{font-size:clamp(28px,7vw,40px);font-weight:900;margin:6px 0}
+.opt{display:block;width:100%;text-align:left;margin:8px 0;padding:14px;border-radius:14px;border:2px solid var(--line);border-bottom-width:5px;background:var(--card);color:var(--ink);font:inherit;font-weight:700;cursor:pointer}
+.opt.ok{background:var(--ok);border-color:var(--mint)}.opt.ng{background:var(--ng);border-color:var(--coral)}
+.info{background:var(--bg);border-radius:14px;padding:12px;margin-top:10px}
+.mut{color:var(--mut);font-size:14px}
+.fc{border:3px solid var(--blue);border-radius:20px;padding:28px 16px;text-align:center;min-height:220px;cursor:pointer;background:var(--bg)}
+#chat{display:flex;flex-direction:column;gap:10px;margin:10px 0;max-height:52vh;overflow-y:auto;padding:4px}
+.bub{max-width:85%;padding:10px 14px;border-radius:18px;background:var(--bg)}
+.bub.me{align-self:flex-end;background:var(--blue);color:#fff}
+.bub.fb{align-self:center;font-size:14px;background:var(--ok)}.bub.fb.x{background:var(--ng)}
+.bub small{display:block;color:var(--mut)}.me small{color:#dde8ff}
+.hide-tr .tr{display:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.box{border:2px solid var(--line);border-radius:14px;padding:12px;text-align:center}
+.box b{display:block;font-size:26px}
+.box.lock{opacity:.35;filter:grayscale(1)}
+.wk{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.wk div{flex:1}
+input[type=text]{flex:1;min-width:140px;padding:12px;border-radius:12px;border:2px solid var(--line);font:inherit;background:var(--card);color:var(--ink)}
+#cf{position:fixed;inset:0;pointer-events:none;z-index:20}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:20px;z-index:30;display:none;font-weight:700;max-width:90vw;text-align:center}
+#empty{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:25;display:flex;align-items:center;justify-content:center;padding:20px}
+#empty[hidden]{display:none}
+#empty div{background:var(--card);border-radius:20px;padding:24px;text-align:center;max-width:320px}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+#kid{display:flex;background:rgba(255,255,255,.3);border-radius:20px;padding:2px;order:5}#kid button{border:0;background:none;color:#fff;font:inherit;font-weight:900;font-size:12px;padding:3px 9px;border-radius:16px;cursor:pointer;white-space:nowrap}#kid button.on{background:#fff;color:var(--blue)}
+.bt{display:flex;align-items:center;justify-content:space-around;background:var(--bg);border-radius:14px;padding:6px;margin-bottom:6px}.bt1{text-align:center;font-size:40px;line-height:1.1}.bt1 .mut{font-size:12px}.bt2{text-align:center;font-size:22px}.hpb{width:90px;height:9px;background:var(--line);border-radius:6px;margin:2px auto;overflow:hidden}.hpb i{display:block;height:100%;background:var(--coral);border-radius:6px;transition:width .4s}.hit{animation:sh .4s}@keyframes sh{20%{transform:translateX(-8px)}60%{transform:translateX(8px)}}
+body.kid{--blue:#ff7a2f}body.kid .opt{font-size:17px;padding:12px}body.kid .big{font-size:clamp(30px,9vw,44px)}
+body{font-size:14px;line-height:1.45;display:flex;flex-direction:column;height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow:hidden}
+#top{position:static;padding:5px 10px;gap:8px;font-size:13px}
+#xp{height:10px}#lv{padding:0 10px}
+nav{padding:6px 10px 0;width:100%}nav button{padding:7px 4px;font-size:13px}
+main{flex:1;min-height:0;width:100%;display:flex;flex-direction:column;padding:0 10px 8px}
+section{flex:1;min-height:0;overflow-y:auto;padding:10px}
+section p{margin:4px 0}
+#c:not([hidden]){display:flex;flex-direction:column}
+#chat{flex:1;min-height:0;max-height:none;margin:6px 0;gap:6px}
+.bub{padding:6px 10px;font-size:13px}
+.row{margin-bottom:6px;gap:6px}.pill{padding:4px 10px;font-size:13px}
+.btn{padding:8px 14px;font-size:14px}
+.big{font-size:clamp(22px,6vw,30px);margin:2px 0}
+.opt{padding:8px 10px;margin:4px 0;border-bottom-width:4px;font-size:14px}
+.info{padding:8px;margin-top:6px;font-size:12.5px;line-height:1.4}
+.fc{min-height:120px;padding:14px 10px}
+.box{padding:8px}.box b{font-size:20px}
+</style></head><body>
+<div id="top"><span id="lv">Lv 1</span><div id="xp"><div id="xpb"></div></div><span class="chip" id="cb">🔥0</span><span class="chip" id="hr"></span><div id="kid" role="group" aria-label="モード切替"><button data-k="0" class="on">🧑 おとな</button><button data-k="1">🧒 こども</button></div><button id="snd" aria-label="効果音">🔊</button></div>
+<nav><button data-t="v" class="on">📚 単語</button><button data-t="c">💬 会話</button><button data-t="r">🏆 記録</button></nav>
+<main>
+<section id="v"></section>
+<section id="c" hidden></section>
+<section id="r" hidden></section>
+</main>
+<canvas id="cf"></canvas><div id="toast"></div>
+<div id="empty" hidden><div><div style="font-size:48px">💔</div><p><b>ハートがなくなりました</b><br>深呼吸して、もう一度チャレンジ！</p><button class="btn" id="heal">ハートを回復する</button></div></div>
+<script>
+// [FAMQUEST-SYNC-START]
+// 家族共有アプリ連携：進捗を Supabase（fam_quest_progress）と同期する。
+// 家族アプリが localStorage 'famquest_cfg' に接続設定を書いている時だけ動作する。
+// 設定が無い場合（単体で開いた場合）は従来どおり localStorage のみで動作する。
+// テーブル未作成・通信失敗時はエラーを出さず、端末内保存のみで続ける。
+(function(){
+  var cfg = null;
+  try{ cfg = JSON.parse(localStorage.getItem('famquest_cfg') || 'null'); }catch(e){}
+  if(!cfg || !cfg.url || !cfg.key || !cfg.household_id || !cfg.member_id){ window.famQuestPush = function(){}; return; }
+  var base = String(cfg.url).replace(/\/+$/, '') + '/rest/v1/fam_quest_progress';
+  var KEY = 'eigoquest1', OWNER = 'eigoquest1_owner', LAT = 'eigoquest1_local_at';
+  function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+  function lsSet(k, v){ try{ localStorage.setItem(k, v); }catch(e){} }
+  function lsDel(k){ try{ localStorage.removeItem(k); }catch(e){} }
+  // 起動時：リモートの進捗を取得し、本体の読み込み前に反映する（順序を保証するため同期取得）
+  try{
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', base + '?household_id=eq.' + encodeURIComponent(cfg.household_id) + '&member_id=eq.' + encodeURIComponent(cfg.member_id) + '&select=data,updated_at', false);
+    xhr.setRequestHeader('apikey', cfg.key);
+    xhr.setRequestHeader('Authorization', 'Bearer ' + cfg.key);
+    xhr.send(null);
+    if(xhr.status >= 200 && xhr.status < 300){
+      var rows = JSON.parse(xhr.responseText || '[]');
+      var row = rows && rows[0];
+      var owner = lsGet(OWNER);
+      if(owner && owner !== cfg.member_id){
+        // 別のメンバーの端末内進捗が残っている場合：そのメンバーのリモートを正とし、無ければまっさらから始める
+        if(row && row.data) lsSet(KEY, row.data); else lsDel(KEY);
+        lsSet(OWNER, cfg.member_id);
+        lsDel(LAT);
+      } else {
+        if(row && row.data){
+          var remoteAt = Date.parse(row.updated_at || '') || 0;
+          var localAt = Date.parse(lsGet(LAT) || '') || 0;
+          if(remoteAt >= localAt) lsSet(KEY, row.data); // リモート優先（同点含む）。端末内が新しければそちらを残す
+        }
+        if(!owner) lsSet(OWNER, cfg.member_id);
+      }
+    }
+  }catch(e){ /* フォールバック：端末内保存分でそのまま続ける */ }
+  // 保存時：本体の save() から呼ばれる。連続保存はデバウンスして1回にまとめる
+  var timer = null;
+  window.famQuestPush = function(){
+    lsSet(OWNER, cfg.member_id);
+    lsSet(LAT, new Date().toISOString());
+    if(timer) clearTimeout(timer);
+    timer = setTimeout(function(){
+      try{
+        var body = JSON.stringify([{ household_id: cfg.household_id, member_id: cfg.member_id, data: lsGet(KEY) || '{}', updated_at: new Date().toISOString() }]);
+        fetch(base + '?on_conflict=household_id,member_id', {
+          method: 'POST',
+          headers: { 'apikey': cfg.key, 'Authorization': 'Bearer ' + cfg.key, 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates' },
+          body: body
+        }).catch(function(){});
+      }catch(e){}
+    }, 1200);
+  };
+})();
+// [FAMQUEST-SYNC-END]
+</script>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const sh=a=>[...a].sort(()=>Math.random()-.5);
+let S={xp:0,hearts:5,best:0,total:0,cleared:{},badges:[],weak:[],sound:true,rate:.9,tr:true};
+try{Object.assign(S,JSON.parse(localStorage.getItem('eigoquest1')||'{}'))}catch(e){}
+let combo=0;
+const save=()=>{try{localStorage.setItem('eigoquest1',JSON.stringify(S))}catch(e){} try{if(window.famQuestPush)window.famQuestPush()}catch(e){}};
+const raw=`important|ɪmˈpɔːrtənt|重要な|This is an important meeting.|これは重要な会議です。|im(中へ)+port(運ぶ)→大事なものを運び込む|e
+beautiful|ˈbjuːtɪfəl|美しい|The view is beautiful.|景色が美しい。|beauty+ful(いっぱい)|e
+difficult|ˈdɪfɪkəlt|難しい|English is difficult for me.|英語は私には難しい。|「ディフィ(で)カルト」→難しい|e
+borrow|ˈbɑːroʊ|借りる|Can I borrow your pen?|ペンを借りてもいい？|「ボロっと」借りる|e
+lend|lend|貸す|Please lend me your book.|本を貸して。|borrowと対：借りる⇔貸す|e
+invite|ɪnˈvaɪt|招待する|I will invite her to the party.|彼女をパーティーに招待する。|イン(中へ)どうぞ→招待|e
+decide|dɪˈsaɪd|決める|I decided to study abroad.|留学すると決めた。|de(切る)+cide→選択肢を切り落とす|e
+enjoy|ɪnˈdʒɔɪ|楽しむ|We enjoyed the trip.|旅行を楽しんだ。|en+joy(喜び)|e
+library|ˈlaɪbrɛri|図書館|I study at the library.|図書館で勉強する。|libr=本。書店(bookstore)と混同注意|e
+early|ˈɜːrli|早く|I get up early.|早起きする。|「アーリー」=朝イチ|e
+usually|ˈjuːʒuəli|たいてい|I usually walk to school.|たいてい歩いて通学する。|usual+ly|e
+weather|ˈwɛðər|天気|The weather is nice today.|今日は天気がいい。|whetherと発音は同じ綴りが違う|e
+expensive|ɪkˈspɛnsɪv|高価な|This watch is expensive.|この時計は高い。|ex+pens(払う)→たくさん払う|e
+cheap|tʃiːp|安い|The shirt is cheap.|そのシャツは安い。|チープ=安い|e
+healthy|ˈhɛlθi|健康的な|Fruit is healthy.|果物は健康にいい。|health+y|e
+popular|ˈpɑːpjələr|人気のある|He is popular at school.|彼は学校で人気だ。|pop=people|e
+remember|rɪˈmɛmbər|覚えている|I remember her name.|彼女の名前を覚えている。|re+member→メンバーを思い出す|e
+improve|ɪmˈpruːv|上達する|I want to improve my English.|英語を上達させたい。|im+prove(良い)|et
+schedule|ˈskɛdʒuːl|予定|What is your schedule today?|今日の予定は？|米語は「スケジュール」ではなく「スケジュ」|et
+meeting|ˈmiːtɪŋ|会議|The meeting starts at ten.|会議は10時に始まる。|meet+ing|t
+deadline|ˈdɛdlaɪn|締め切り|The deadline is Friday.|締め切りは金曜日だ。|dead+line=超えたら終わりの線|t
+attend|əˈtɛnd|出席する|Please attend the seminar.|セミナーに出席してください。|at(へ)+tend(向かう)|t
+employee|ɪmˈplɔɪiː|従業員|Each employee has an ID card.|従業員はIDカードを持つ。|employ(雇う)+ee(される人)|t
+customer|ˈkʌstəmər|顧客|The customer is waiting.|お客様がお待ちです。|custom(習慣)→通ってくる人|t
+reserve|rɪˈzɜːrv|予約する|I’d like to reserve a table.|テーブルを予約したい。|re(後ろに)+serve(取っておく)|td
+receipt|rɪˈsiːt|領収書|May I have a receipt?|領収書をください。|pは発音しない|td
+refund|ˈriːfʌnd|返金|I want a refund.|返金してほしい。|re(戻す)+fund(お金)|t
+available|əˈveɪləbəl|利用できる|Is this seat available?|この席は空いていますか？|avail(役立つ)+able|td
+manager|ˈmænɪdʒər|管理者・店長|Please call the manager.|店長を呼んでください。|manage+r|t
+invoice|ˈɪnvɔɪs|請求書|I’ll send the invoice today.|今日請求書を送ります。|「ボイス」で請求する|t
+submit|səbˈmɪt|提出する|Submit your report by noon.|正午までに提出して。|sub(下に)+mit(送る)|t
+delay|dɪˈleɪ|遅れ|The flight has a delay.|その便は遅れている。|de+lay→置きっぱなし|td
+luggage|ˈlʌɡɪdʒ|荷物(旅行)|Where is my luggage?|私の荷物はどこ？|lug=引きずる荷物|d
+passport|ˈpæspɔːrt|パスポート|Please show your passport.|パスポートを見せてください。|port(港)をpass(通る)|d
+departure|dɪˈpɑːrtʃər|出発|Departure is at nine.|出発は9時です。|depart+ure|d
+arrive|əˈraɪv|到着する|We arrive at noon.|私たちは正午に到着する。|ar(〜へ)+rive(岸)|d
+direction|dɪˈrɛkʃən|方向|Which direction is the station?|駅はどの方向？|direct+ion|d
+delicious|dɪˈlɪʃəs|とてもおいしい|The pasta is delicious.|そのパスタはおいしい。|デリシャス！|d
+recommend|ˌrɛkəˈmɛnd|薦める|What do you recommend?|おすすめは何ですか？|re+commend(任せる)|d
+ticket|ˈtɪkɪt|チケット|One ticket, please.|チケットを1枚ください。|そのままチケット|d
+exchange|ɪksˈtʃeɪndʒ|両替する|I’d like to exchange yen.|円を両替したいです。|ex(外へ)+change|d
+Excuse me.|ɪkˈskjuːz miː|すみません(呼びかけ)|Excuse me, where is the exit?|すみません、出口はどこですか？|声をかける時はSorryではなくこれ|d
+How much is this?|haʊ mʌtʃ ɪz ðɪs|これはいくらですか|How much is this bag?|このバッグはいくらですか？|買い物の定番|d
+I’d like to ~|aɪd laɪk tuː|〜したいのですが|I’d like to check in.|チェックインしたいのですが。|I want toより丁寧|d
+Could you ~?|kʊd juː|〜していただけますか|Could you help me?|手伝っていただけますか？|丁寧な依頼の定番|dt
+commute|kəˈmjuːt|通勤する|I commute by train.|電車で通勤している。|com(一緒に)+mute(変える)→毎日乗って通う|h
+crowded|ˈkraʊdɪd|混雑した|The train is crowded.|電車が混んでいる。|crowd(群衆)+ed|h
+platform|ˈplætfɔːrm|ホーム|The train leaves from platform 3.|電車は3番ホームから出る。|plat(平ら)+form(形)|h
+transfer|trænsˈfɜːr|乗り換える|Transfer at Tokyo Station.|東京駅で乗り換えて。|trans(越えて)+fer(運ぶ)|h
+laundry|ˈlɔːndri|洗濯物|I do the laundry on Sunday.|日曜日に洗濯をする。|launder=洗う|h
+dishes|ˈdɪʃɪz|食器・皿洗い|Can you wash the dishes?|お皿を洗ってくれる？|do the dishes=皿洗いをする|h
+grocery|ˈɡroʊsəri|食料品|I need to buy groceries.|食料品を買わなきゃ。|grocery storeはスーパー|h
+neighbor|ˈneɪbər|隣人|My neighbor is very kind.|隣人はとても親切だ。|neigh(近い)+bor(住む人)|h
+appointment|əˈpɔɪntmənt|(面会の)予約|I have a doctor’s appointment.|医者の予約がある。|病院・美容院はreserveでなくappointment|h
+overtime|ˈoʊvərtaɪm|残業|I worked overtime last night.|昨夜は残業した。|over+time=時間超過|h
+How was your day?|haʊ wʌz jɔːr deɪ|今日はどうだった？|How was your day at work?|今日の仕事はどうだった？|帰宅時の定番あいさつ|h
+I’m home!|aɪm hoʊm|ただいま！|I’m home! What’s for dinner?|ただいま！夕飯は何？|「ただいま」にあたる定番表現|h`;
+const P=r=>r.split('\n').map(l=>{const a=l.split('|');return{en:a[0],ipa:a[1],ja:a[2],ex:a[3],exj:a[4],tip:a[5],c:a[6],emo:a[7]||''}});const WA=P(raw);let W=WA;
+const kraw=`cat|キャット|ねこ|I like cats.|わたしはねこがすき。|ニャーってなくよ|a|🐱
+dog|ドッグ|いぬ|I have a dog.|わたしはいぬをかっています。|ワンワンとなくよ|a|🐶
+bird|バード|とり|A bird can fly.|とりはそらをとべる。|バードは「ばーど」|a|🐦
+fish|フィッシュ|さかな|I see a fish.|さかながみえる。|フィッシュ！|a|🐟
+rabbit|ラビット|うさぎ|The rabbit is white.|うさぎはしろい。|みみがながいよ|a|🐰
+elephant|エレファント|ぞう|The elephant is big.|ぞうはおおきい。|はながながいよ|a|🐘
+lion|ライオン|ライオン|The lion is strong.|ライオンはつよい。|そのままライオン|a|🦁
+monkey|モンキー|さる|I like monkeys.|さるがすき。|バナナがだいすき|a|🐵
+horse|ホース|うま|I ride a horse.|うまにのる。|ホースはうま|a|🐴
+pig|ピッグ|ぶた|The pig is pink.|ぶたはピンクいろ。|ブーブー|a|🐷
+red|レッド|あか|I like red.|あかがすき。|りんごのいろ|n|🔴
+blue|ブルー|あお|The sky is blue.|そらはあおい。|うみのいろ|n|🔵
+yellow|イエロー|きいろ|The banana is yellow.|バナナはきいろ。|ひよこのいろ|n|🟡
+green|グリーン|みどり|The tree is green.|きはみどり。|はっぱのいろ|n|🟢
+one|ワン|1（いち）|I have one pen.|ペンを1ぽんもっている。|ワンワンの「ワン」|n|1️⃣
+two|トゥー|2（に）|I have two cats.|ねこが2ひきいる。|ピースは2|n|2️⃣
+three|スリー|3（さん）|Three apples, please.|りんごを3つください。|スリーは「すりー」|n|3️⃣
+four|フォー|4（よん）|I am four.|わたしは4さい。|フォー|n|4️⃣
+five|ファイブ|5（ご）|Give me five!|ハイタッチ！|てのゆびは5ほん|n|5️⃣
+ten|テン|10（じゅう）|I have ten pencils.|えんぴつが10ぽんある。|テン！|n|🔟
+apple|アップル|りんご|I like apples.|りんごがすき。|あかくてあまい|f|🍎
+banana|バナナ|バナナ|I eat a banana.|バナナをたべる。|そのままバナナ|f|🍌
+milk|ミルク|ぎゅうにゅう|I drink milk.|ぎゅうにゅうをのむ。|ミルクはのみもの|f|🥛
+bread|ブレッド|パン|I eat bread.|パンをたべる。|ブレッドはパン|f|🍞
+rice|ライス|ごはん|I like rice.|ごはんがすき。|カレーライスの「ライス」|f|🍚
+egg|エッグ|たまご|I eat an egg.|たまごをたべる。|エッグ|f|🥚
+cake|ケーキ|ケーキ|The cake is sweet.|ケーキはあまい。|そのままケーキ|f|🍰
+water|ウォーター|みず|Water, please.|おみずをください。|ウォーターはみず|f|💧
+orange|オレンジ|オレンジ|I like oranges.|オレンジがすき。|そのままオレンジ|f|🍊
+ice cream|アイスクリーム|アイスクリーム|I like ice cream.|アイスクリームがすき。|つめたくておいしい|f|🍦
+book|ブック|ほん|This is a book.|これはほんです。|ブックはほん|s|📖
+pen|ペン|ペン|I have a pen.|わたしはペンをもっている。|そのままペン|s|🖊️
+bag|バッグ|かばん|This is my bag.|これはわたしのかばん。|バッグ|s|🎒
+teacher|ティーチャー|せんせい|She is my teacher.|かのじょはわたしのせんせい。|ティーチャー|s|👩‍🏫
+friend|フレンド|ともだち|He is my friend.|かれはわたしのともだち。|フレンド|s|🧑‍🤝‍🧑
+mother|マザー|おかあさん|This is my mother.|こちらはわたしのおかあさん。|マザー|s|👩
+father|ファーザー|おとうさん|This is my father.|こちらはわたしのおとうさん。|ファーザー|s|👨
+sister|シスター|おねえさん・いもうと|I have a sister.|わたしにはしまいがいる。|シスター|s|👧
+brother|ブラザー|おにいさん・おとうと|I have a brother.|わたしにはきょうだいがいる。|ブラザー|s|👦
+eye|アイ|め|I have two eyes.|わたしにはめが2つある。|アイは「め」|s|👁️
+hand|ハンド|て|Wash your hands.|てをあらってね。|ハンド|s|✋
+Hello.|ハロー|こんにちは|Hello! I’m Ken.|こんにちは！ケンです。|あいさつのきほん|s|👋
+Good morning.|グッドモーニング|おはよう|Good morning, Mom!|おはよう、ママ！|あさのあいさつ|s|🌞
+Thank you.|サンキュー|ありがとう|Thank you very much.|ほんとうにありがとう。|ありがとうのきもち|s|🙏
+Goodbye.|グッバイ|さようなら|Goodbye! See you!|さようなら！またね！|おわかれのあいさつ|s|👋
+I like ~.|アイ ライク|〜がすき|I like dogs.|わたしはいぬがすき。|すきなものをいおう|s|❤️
+duck|ダック|あひる|The duck is yellow.|あひるはきいろい。|ガーガーなくよ|a|🦆
+cow|カウ|うし|The cow gives milk.|うしはミルクをくれる。|モーモー|a|🐮
+frog|フロッグ|かえる|The frog can jump.|かえるはジャンプできる。|ケロケロ|a|🐸
+bear|ベア|くま|The bear is big.|くまはおおきい。|もりにすんでるよ|a|🐻
+panda|パンダ|パンダ|I like pandas.|パンダがすき。|そのままパンダ|a|🐼
+tiger|タイガー|とら|The tiger is fast.|とらははやい。|タイガース！|a|🐯
+snake|スネーク|へび|The snake is long.|へびはながい。|スーッとすすむ|a|🐍
+mouse|マウス|ねずみ|A mouse is small.|ねずみはちいさい。|チューチュー|a|🐭
+white|ホワイト|しろ|The cat is white.|ねこはしろい。|ゆきのいろ|n|⚪
+black|ブラック|くろ|I have a black bag.|くろいかばんをもっている。|ブラックコーヒーのくろ|n|⚫
+pink|ピンク|ピンク|The flower is pink.|はなはピンクいろ。|そのままピンク|n|🩷
+purple|パープル|むらさき|I like purple.|むらさきがすき。|ぶどうのいろ|n|🟣
+six|シックス|6（ろく）|I am six.|わたしは6さい。|さいころのめ|n|6️⃣
+seven|セブン|7（なな）|Seven days.|7にち。|セブンイレブン|n|7️⃣
+eight|エイト|8（はち）|I have eight pens.|ペンが8ほんある。|エイト|n|8️⃣
+nine|ナイン|9（きゅう）|Nine apples.|りんご9こ。|ナイン|n|9️⃣
+pizza|ピザ|ピザ|I like pizza.|ピザがすき。|そのままピザ|f|🍕
+juice|ジュース|ジュース|Apple juice, please.|りんごジュースをください。|ジュース|f|🧃
+tea|ティー|おちゃ|Tea, please.|おちゃをください。|ティー|f|🍵
+strawberry|ストロベリー|いちご|I like strawberries.|いちごがすき。|あかくてあまい|f|🍓
+grapes|グレープス|ぶどう|The grapes are sweet.|ぶどうはあまい。|グレープ|f|🍇
+sandwich|サンドイッチ|サンドイッチ|I eat a sandwich.|サンドイッチをたべる。|そのままサンドイッチ|f|🥪
+cookie|クッキー|クッキー|I like cookies.|クッキーがすき。|クッキー|f|🍪
+soup|スープ|スープ|The soup is hot.|スープはあつい。|スープ|f|🍲
+pencil|ペンシル|えんぴつ|I have a pencil.|えんぴつをもっている。|ペンシル|s|✏️
+desk|デスク|つくえ|This is my desk.|これはわたしのつくえ。|デスク|s|🪑
+school|スクール|がっこう|I go to school.|がっこうにいく。|スクール|s|🏫
+nose|ノーズ|はな（かお）|I have a nose.|わたしにははながある。|ノーズ|s|👃
+mouth|マウス|くち|Open your mouth.|くちをあけて。|マウス|s|👄
+ear|イヤー|みみ|I have two ears.|みみが2つある。|イヤー|s|👂
+leg|レッグ|あし|I have two legs.|あしが2ほんある。|レッグ|s|🦵
+baby|ベイビー|あかちゃん|The baby is cute.|あかちゃんはかわいい。|ベイビー|s|👶
+Yes.|イエス|はい|Yes, I do.|はい、そうです。|こたえるとき|s|✅
+No.|ノー|いいえ|No, thank you.|いいえ、けっこうです。|ノーサンキュー|s|❌
+Please.|プリーズ|おねがいします|Water, please.|おみずをください。|おねがいのことば|s|🙏
+Sorry.|ソーリー|ごめんなさい|I’m sorry.|ごめんなさい。|あやまるとき|s|🙇
+Good night.|グッドナイト|おやすみ|Good night, Mom!|おやすみ、ママ！|よるのあいさつ|s|🌙
+Good job!|グッドジョブ|よくできました|Good job, Ken!|よくできたね、ケン！|ほめことば|s|👍
+sun|サン|たいよう|The sun is hot.|たいようはあつい。|サンサンとかがやく|v|☀️
+rainy|レイニー|あめ|It’s rainy today.|きょうはあめです。|rain=あめ、rainy=あめの|v|🌧️
+snow|スノー|ゆき|I like snow.|ゆきがすき。|スノーボード|v|❄️
+cloud|クラウド|くも|A white cloud.|しろいくも。|クラウド|v|☁️
+wind|ウィンド|かぜ|The wind is strong.|かぜがつよい。|ウィンド|v|💨
+car|カー|くるま|I like cars.|くるまがすき。|カー|v|🚗
+bus|バス|バス|I go by bus.|バスでいく。|バス|v|🚌
+train|トレイン|でんしゃ|I go by train.|でんしゃでいく。|トレイン|v|🚃
+bike|バイク|じてんしゃ|I ride a bike.|じてんしゃにのる。|bikeはじてんしゃ|v|🚲
+airplane|エアプレーン|ひこうき|I see an airplane.|ひこうきがみえる。|エアプレーン|v|✈️
+flower|フラワー|はな（さく）|The flower is red.|はなはあかい。|フラワー|v|🌸
+tree|ツリー|き|The tree is tall.|きはたかい。|クリスマスツリー|v|🌳
+moon|ムーン|つき|The moon is round.|つきはまるい。|ムーン|v|🌙
+star|スター|ほし|I see a star.|ほしがみえる。|スター|v|⭐`;
+const WK=P(kraw);
+const SCA=[
+{t:'カフェで注文',e:'☕',s:[
+["Hi! Welcome. What can I get for you?","いらっしゃい。ご注文は？","I’d like a latte, please.","I’m fine, thank you.","It’s Monday.","latte|coffee|tea|like|want|please"],
+["Sure. Small, medium, or large?","かしこまりました。S・M・Lのどれにしますか？","Medium, please.","Two o’clock.","At the station.","small|medium|large"],
+["For here or to go?","店内ですか、お持ち帰りですか？","To go, please.","I’m from Japan.","See you, goodbye.","go|here|take"],
+["That’s four dollars.","4ドルです。","Here you are. Thank you!","I don’t like it.","See you yesterday.","here|thank|card|cash"]]},
+{t:'空港の入国審査',e:'🛂',s:[
+["Hello. May I see your passport?","パスポートを見せてください。","Here you are.","I’m hungry.","It’s my birthday.","here|sure|passport"],
+["What is the purpose of your visit?","訪問の目的は？","I’m here for sightseeing.","Yes, I do.","I have a dog.","sightseeing|travel|business|vacation|holiday|study"],
+["How long will you stay?","何日滞在しますか？","I’ll stay for one week.","Three apples, please.","By train.","week|days|day|month"],
+["Where will you stay?","どこに泊まりますか？","I’ll stay at a hotel in the city.","I like pizza.","He is my friend.","hotel|friend|hostel"]]},
+{t:'ホテルのチェックイン',e:'🏨',s:[
+["Good evening. Do you have a reservation?","こんばんは。ご予約はありますか？","Yes, under the name Sato.","No, I’m a student.","It’s very cold.","yes|reservation|name|booked|no"],
+["How many nights will you stay?","何泊されますか？","Two nights, please.","Two dollars.","Every morning.","night|two|three|one"],
+["Here is your key. Your room is 502.","鍵です。お部屋は502号室です。","Thank you. What time is breakfast?","Yes, I’m a teacher.","I want a taxi, please.","breakfast|thank|wifi|time|where"],
+["Breakfast is from seven to ten.","朝食は7時から10時です。","Great. Thank you very much.","No, I don’t have it.","It’s a long way.","great|thank|ok|okay"]]},
+{t:'職場の挨拶',e:'💼',s:[
+["Good morning! How are you today?","おはよう！調子はどう？","I’m good, thanks. How about you?","I’m twenty years old.","At six o’clock.","good|fine|great|thank"],
+["Nice to meet you. I’m Mike from Sales.","はじめまして。営業のマイクです。","Nice to meet you, too. I’m Yuki.","See you next year.","I went to the park.","nice|meet|name|hello|hi"],
+["Could you send me the report by noon?","正午までにレポートを送ってもらえる？","Sure, I’ll send it soon.","No, it’s yellow.","I was born in May.","sure|okay|ok|will|problem"],
+["Thanks a lot! Let’s have lunch together.","ありがとう！一緒にランチしよう。","Sounds great!","It’s too heavy.","I don’t know him.","great|good|sure|yes|love"]]},
+{t:'英検3級 面接',e:'🎓',s:[
+["Hello. Can you tell me your name, please?","こんにちは。お名前を教えてください。","My name is Ken Tanaka.","It’s sunny today.","I’m in the kitchen.","name"],
+["How are you today?","今日の調子はどうですか？","I’m fine, thank you. And you?","My name is Ken.","Yes, I do.","fine|good|great"],
+["What do you like to do on weekends?","週末は何をするのが好きですか？","I like playing soccer with my friends.","I get up at seven.","It’s in Tokyo.","like|play|watch|read|go"],
+["Why do you like it?","なぜそれが好きなのですか？","Because it is fun.","Yes, I am.","At the library.","because|fun|exciting|interesting"]]},
+{t:'家族との朝食',e:'🍳',s:[
+["Good morning! Did you sleep well?","おはよう！よく眠れた？","Yes, I slept very well.","It’s on the table.","I have two sisters.","yes|sleep|slept|well|not"],
+["What would you like for breakfast?","朝ごはんは何がいい？","Toast and eggs, please.","I’m going to school.","Yes, I did.","toast|egg|rice|bread|cereal|like|want"],
+["Can you set the table?","テーブルの準備をしてくれる？","Sure, no problem.","It’s very big.","I’m seven years old.","sure|okay|ok|problem|yes"],
+["Don’t forget your lunch box!","お弁当を忘れないでね！","Thanks, Mom! See you later.","I forgot my name.","It’s Sunday.","thank|bye|later"]]},
+{t:'電車で通勤',e:'🚃',s:[
+["Excuse me. Is this seat taken?","すみません、この席空いてますか？","No, please go ahead.","Yes, I’m a student.","It’s two hundred yen.","no|go ahead|sit|free|sure"],
+["Does this train stop at Shibuya?","この電車は渋谷に止まりますか？","Yes, it does.","No, I’m thirty.","It’s a red bag.","yes|no|stop|express"],
+["The train is so crowded today.","今日の電車はすごく混んでるね。","I know. It’s always like this.","It’s very delicious.","I like dogs.","know|yes|crowded|really|always"],
+["This is my stop. Have a nice day!","ここで降ります。良い一日を！","You too! Take care.","I’m on a train.","Yes, it is red.","you|thank|bye|too"]]},
+{t:'スーパーで買い物',e:'🛒',s:[
+["Hi! Can I help you find something?","何かお探しですか？","Yes, where is the milk?","No, I’m a teacher.","It’s my birthday.","where|looking|milk|yes|find"],
+["It’s in aisle three, next to the eggs.","3番通路の卵の隣です。","Thank you very much.","Yes, I’m three.","It’s next Monday.","thank|great"],
+["Do you need a bag?","袋は必要ですか？","No, thank you. I have my own bag.","Yes, it’s Tuesday.","I’m from Osaka.","bag|yes|no|please|thank"],
+["Cash or card?","現金ですか、カードですか？","Card, please.","At seven o’clock.","I like rice.","card|cash"]]},
+{t:'レストランで食事',e:'🍽️',s:[
+["Hello! A table for how many?","いらっしゃいませ。何名様ですか？","A table for two, please.","I’m fine, thank you.","It’s a pen.","two|one|three|four|table"],
+["Here is the menu. Are you ready to order?","メニューです。ご注文はお決まりですか？","Yes, I’ll have the pasta.","No, I’m a doctor.","It’s very cold.","have|pasta|like|order|steak|yes|minute|moment"],
+["Would you like something to drink?","お飲み物はいかがですか？","Water, please.","Yes, I have a car.","I’m ten minutes late.","water|tea|coffee|juice|beer|cola|please"],
+["Is everything OK?","お料理はいかがですか？","Yes, it’s delicious!","No, I’m on Monday.","It’s ten dollars.","yes|delicious|good|great|fine|ok"]]},
+{t:'タクシーに乗る',e:'🚕',s:[
+["Hi! Where would you like to go?","どちらまで？","To the station, please.","I’m a student.","Yes, I do.","station|airport|hotel|please|to"],
+["It will take about twenty minutes.","約20分かかります。","That’s fine. Thank you.","I’m twenty years old.","It’s a big car.","fine|ok|okay|thank|good"],
+["There’s some traffic. Is that OK?","渋滞していますが大丈夫ですか？","Yes, that’s OK. I’m not in a hurry.","No, I like tea.","It’s my phone.","ok|okay|fine|hurry|yes"],
+["Here we are. It’s fifteen dollars.","着きました。15ドルです。","Here you are. Keep the change.","I’m fifteen years old.","It’s at the station.","here|keep|thank|card|cash"]]},
+{t:'病院・薬局',e:'🏥',s:[
+["Hello. What seems to be the problem?","どうしましたか？","I have a headache and a fever.","I’d like a latte.","I’m from Japan.","headache|fever|cold|stomach|sore|pain|feel"],
+["How long have you felt this way?","いつからですか？","Since yesterday.","By bus.","It’s my brother.","since|yesterday|days|day|week|morning"],
+["Do you have any allergies?","アレルギーはありますか？","No, I don’t have any allergies.","Yes, I like cats.","Two o’clock.","no|yes|allerg"],
+["Take this medicine three times a day.","この薬を1日3回飲んでください。","OK. Thank you, doctor.","I’m a doctor too.","It’s on Friday.","ok|okay|thank|understand"]]},
+{t:'服を買う',e:'👕',s:[
+["Hello! Are you looking for anything special?","何かお探しですか？","I’m looking for a jacket.","I’m going home.","It’s very late.","looking|jacket|shirt|coat|want|just"],
+["What size do you wear?","サイズはおいくつですか？","I wear a medium.","I wear it every day.","Yes, I’m tall.","small|medium|large|size"],
+["Would you like to try it on?","試着しますか？","Yes, where is the fitting room?","No, I’m a cook.","It’s my mother.","yes|where|fitting|room|try"],
+["It looks great on you! Anything else?","お似合いです！他にご入用は？","No, I’ll take it. How much is it?","I’m in the closet.","Yes, it’s Sunday.","take|much|no|buy"]]},
+{t:'電話応対',e:'📞',s:[
+["Hello, ABC Company. How can I help you?","ABC社です。ご用件は？","Hello. May I speak to Mr. Brown?","I’m fine, thanks.","It’s on the desk.","speak|mr|ms|brown|talk"],
+["I’m sorry, he’s in a meeting. Can I take a message?","あいにく会議中です。伝言を承りましょうか？","Yes, please tell him to call me back.","No, I’m in a meeting too.","He is a cat.","yes|call|message|tell|back"],
+["May I have your name and phone number?","お名前とお電話番号をいただけますか？","My name is Sato. My number is 090-1234-5678.","I’m very tired.","It’s a nice day.","name|number|sato"],
+["Thank you. I’ll give him your message.","承知しました。お伝えします。","Thank you. Have a nice day.","I’m a student.","No, it’s blue.","thank|bye|nice"]]},
+{t:'搭乗・機内',e:'✈️',s:[
+["Hello. May I see your boarding pass?","搭乗券を見せてください。","Here it is.","I’m fine.","It’s my seat.","here|sure|pass"],
+["Would you like chicken or fish?","チキンと魚、どちらにしますか？","Chicken, please.","I’m a pilot.","At the window.","chicken|fish"],
+["Could you put your bag under the seat?","バッグを座席の下に置いてください。","Sure, no problem.","I like this seat.","It’s heavy rain.","sure|ok|okay|problem|yes"],
+["Would you like some more water?","お水のおかわりはいかがですか？","Yes, please. Thank you.","No, I’m sixteen.","It’s very high.","yes|please|no|thank"]]},
+{t:'友人と約束',e:'👫',s:[
+["Hi! Long time no see. How have you been?","久しぶり！元気にしてた？","I’ve been good. How about you?","I’m on the bus.","It’s a long river.","good|fine|great|busy|well"],
+["Are you free this weekend?","今週末は空いてる？","Yes, I’m free on Saturday.","No, I’m a bird.","It’s a holiday.","yes|free|saturday|sunday|busy|no"],
+["Great! Let’s go see a movie.","いいね！映画を見に行こう。","Sounds good. What time shall we meet?","I’m a movie.","It’s too hot.","good|great|sure|time|where|what"],
+["How about two o’clock at the station?","2時に駅はどう？","Perfect. See you then!","I’m two years old.","At the movie.","perfect|ok|okay|good|see|great"]]},
+{t:'道を尋ねる',e:'🗺️',s:[
+["Excuse me. Could you tell me the way to the station?","駅への道を教えてもらえますか？","Sure. Go straight and turn left.","I’m a teacher.","It’s my station.","straight|left|right|turn|block|walk"],
+["How long does it take on foot?","歩いてどのくらいかかりますか？","It takes about ten minutes.","It’s twenty dollars.","By the river.","minute|about|take"],
+["Is it far from here?","ここから遠いですか？","No, it’s very close.","Yes, it’s blue.","I’m far away.","no|close|near|far|yes|not"],
+["Thank you so much for your help!","助かりました、ありがとう！","You’re welcome. Have a nice day!","Yes, I’m here.","I’m Mike.","welcome|problem|pleasure|nice"]]},
+{t:'初対面の自己紹介',e:'🙋',s:[
+["Hi! I don’t think we’ve met. I’m Emma.","初めまして、エマです。","Nice to meet you, Emma. I’m Yuki.","I’m fine, thank you.","It’s a pen.","nice|meet|name"],
+["Where are you from?","出身はどこ？","I’m from Japan.","I’m eating lunch.","Two years ago.","from|japan|tokyo|osaka"],
+["What do you do?","お仕事は何ですか？","I work at a software company.","I do it every day.","It’s a blue pen.","work|student|teacher|company|office|engineer"],
+["That sounds interesting! Let’s keep in touch.","面白そう！連絡を取り合おう。","Sure. Let’s exchange numbers.","It’s a touch screen.","I’m very busy.","sure|great|yes|exchange|number|email"]]}];
+let SC=SCA;const SCK=[
+{t:'あいさつ',e:'👋',s:[
+["Hello! I’m Mika. What’s your name?","こんにちは！ミカです。おなまえは？","My name is Ken.","I’m a dog.","It’s red.","name|my"],
+["How are you?","げんき？","I’m fine, thank you.","It’s a cat.","Red, please.","fine|good|great|happy"],
+["Nice to meet you!","はじめまして！","Nice to meet you, too!","I like milk.","It’s blue.","nice|meet|too"],
+["See you!","またね！","Goodbye! See you!","I’m a pen.","Two apples.","bye|see"]]},
+{t:'すきなもの',e:'🍎',s:[
+["Do you like apples?","りんごはすき？","Yes, I do.","I’m a dog.","It’s blue.","yes|no|like"],
+["What color do you like?","なにいろがすき？","I like red.","I have a pen.","Yes, I am.","red|blue|yellow|green|pink|like|color"],
+["What animal do you like?","どうぶつはなにがすき？","I like cats.","I’m seven.","It’s a pen.","like|cat|dog|rabbit|lion|elephant|monkey|bird"],
+["Me too! Let’s be friends!","わたしも！ともだちになろう！","Yes! Let’s be friends!","No, it’s a pen.","I’m a bird.","yes|friend|ok|okay|sure"]]},
+{t:'かず',e:'🔢',s:[
+["How old are you?","なんさい？","I’m eight years old.","I’m blue.","It’s a cat.","old|five|six|seven|eight|nine|ten|years"],
+["How many pens do you have?","ペンはなんぼんもってる？","I have three pens.","It’s red.","I’m fine.","have|one|two|three|four|five"],
+["What’s this?","これはなに？","It’s a book.","I’m fine.","Yes, I do.","it|book|pen|bag|apple|cat"]]},
+{t:'おかいもの',e:'🛍️',s:[
+["Hello! What do you want?","いらっしゃい！なにがほしい？","An apple, please.","I’m a bird.","Good night.","apple|banana|milk|cake|please|want|like"],
+["Here you are.","はい、どうぞ。","Thank you!","Good morning.","It’s red.","thank"],
+["Anything else?","ほかにはある？","No, thank you.","I’m ten.","It’s big.","no|yes|thank|cake|please"]]},
+{t:'がっこう',e:'🏫',s:[
+["Good morning, class!","みんな、おはよう！","Good morning, teacher!","Good night!","Thank you, cat.","morning|good|hello"],
+["Please sit down.","すわってください。","OK!","I’m a pen.","It’s a book.","ok|okay|yes|sure"],
+["Open your book.","ほんをひらいてね。","Yes, teacher.","I’m hungry.","No, it’s green.","yes|ok|okay|sure"],
+["Good job! Goodbye, class.","よくできました！さようなら。","Goodbye, teacher!","Good morning!","I’m five.","bye|goodbye|see|thank"]]},
+{t:'かぞく',e:'👨‍👩‍👧',s:[
+["Who is this?","これはだれ？","This is my mother.","It’s blue.","I’m a cat.","mother|father|sister|brother|mom|dad|friend|my"],
+["Is she kind?","やさしい？","Yes, she is.","No, it’s a bird.","I like red.","yes|no|kind"],
+["Do you have a brother?","きょうだいはいる？","Yes, I have a brother.","I’m a book.","It’s five.","yes|no|brother|sister|have"]]},
+{t:'てんき',e:'🌤️',s:[
+["How’s the weather?","てんきは どう？","It’s sunny.","It’s a cat.","I’m fine.","sunny|rainy|cloudy|snow|windy|hot|cold"],
+["Do you like rain?","あめは すき？","No, I like sunny days.","I’m a rain.","It’s a pen.","yes|no|like"],
+["It’s cold today. Wear your coat!","きょうは さむいよ。コートを きてね！","OK, thank you!","I’m a coat.","It’s a dog.","ok|okay|thank|yes"]]},
+{t:'どうぶつえん',e:'🦁',s:[
+["Look! What animal is that?","みて！あれは なんの どうぶつ？","It’s a lion.","It’s a pen.","I’m hungry.","lion|elephant|monkey|bear|panda|tiger|it"],
+["Is it big?","おおきい？","Yes, it’s very big!","I’m blue.","It’s a cake.","yes|no|big|small"],
+["Do you like monkeys?","さるは すき？","Yes, I do! They are funny.","I’m a monkey.","It’s Monday.","yes|no|like"],
+["Let’s take a picture!","しゃしんを とろう！","OK! Say cheese!","I’m a camera.","It’s five.","ok|okay|cheese|yes|sure"]]},
+{t:'たんじょうび',e:'🎂',s:[
+["Happy birthday!","おたんじょうび おめでとう！","Thank you!","Goodbye.","It’s a cake.","thank"],
+["How old are you now?","いま なんさい？","I’m nine years old.","I’m blue.","It’s a cat.","old|five|six|seven|eight|nine|ten|years"],
+["Here is a present for you.","プレゼントだよ。","Wow! Thank you!","I’m a present.","It’s Monday.","wow|thank|thanks"],
+["Let’s eat cake!","ケーキを たべよう！","Yes, let’s eat!","No, it’s a book.","I’m a pen.","yes|ok|okay|sure|eat"]]},
+{t:'ごはん',e:'🍱',s:[
+["Are you hungry?","おなかは すいた？","Yes, I’m hungry.","I’m a bird.","It’s red.","yes|no|hungry"],
+["What do you want to eat?","なにが たべたい？","I want pizza.","I’m ten.","It’s a bag.","want|pizza|rice|bread|egg|cake|sandwich|soup|eat"],
+["Do you want some juice?","ジュースは いる？","Yes, please.","I’m five.","It’s a dog.","yes|no|please|thank"],
+["It’s delicious!","おいしい！","Yes! It’s yummy!","No, I’m a pen.","It’s Tuesday.","yes|yummy|delicious|good"]]},
+{t:'のりもの',e:'🚌',s:[
+["Look! A bus!","みて！バスだよ！","Wow! It’s big!","I’m a bus.","It’s a pen.","wow|big|bus|yes"],
+["How do you go to school?","どうやって がっこうへ いく？","I go by bus.","I like cake.","It’s red.","bus|train|bike|car|walk|foot|by"],
+["Do you like trains?","でんしゃは すき？","Yes, I do!","I’m a train.","It’s a cow.","yes|no|like"]]},
+{t:'おうち',e:'🏠',s:[
+["Welcome home! How was school?","おかえり！がっこうは どうだった？","It was fun!","It’s a pen.","I’m a cat.","fun|good|great|nice|ok"],
+["Wash your hands, please.","てを あらってね。","OK, Mom!","I’m a hand.","It’s blue.","ok|okay|yes|sure"],
+["Dinner is ready!","ごはんだよ！","Yum! Thank you!","Good morning!","It’s a car.","yum|thank|good|great|yes"],
+["Good night!","おやすみ！","Good night, Mom!","Good morning!","I’m a dog.","night|good"]]},
+{t:'おともだちと',e:'🎈',s:[
+["Let’s play!","あそぼう！","Yes, let’s play!","I’m a ball.","It’s red.","yes|ok|okay|sure|play"],
+["What do you want to play?","なにして あそぶ？","I want to play soccer.","I’m a pencil.","It’s Monday.","want|play|soccer|tag|game|ball"],
+["Can you jump?","ジャンプ できる？","Yes, I can!","I’m a rabbit.","It’s green.","yes|no|can"],
+["You’re good! Let’s play again!","じょうずだね！また あそぼう！","Thank you! See you!","It’s a ball.","I’m a book.","thank|see|again|yes|ok"]]}];
+// ---- sound / speech / fx
+let AC;function beep(f,d,ty,w){if(!S.sound)return;try{if(speechSynthesis.speaking)return;AC=AC||new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+(w||0);o.type=ty||'sine';o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.07,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d)}catch(e){}}
+const sOk=()=>{beep(660,.15);beep(880,.25,'sine',.12)},sNg=()=>beep(220,.3,'triangle');
+let VO=[];function loadVO(){try{VO=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang))}catch(e){}}loadVO();try{speechSynthesis.onvoiceschanged=()=>{loadVO();if(typeof V!='undefined'&&!V.on&&!$('#v').hidden)renderV()}}catch(e){}
+const PREF=['Samantha','Ava','Allison','Jenny','Aria','Joanna','Zira','Karen','Moira','Tessa','Susan','Google US English'];
+function pick(){if(S.voice){const v=VO.find(x=>x.name==S.voice);if(v)return v}const f=a=>a.find(x=>x.localService)||a[0];for(const p of PREF){const a=VO.filter(x=>x.name.includes(p)&&/en[-_]US/i.test(x.lang));if(a.length)return f(a)}const a=VO.filter(v=>/en[-_]US/i.test(v.lang));return f(a.length?a:VO)}
+function say(t){try{const s=speechSynthesis;if(s.speaking||s.pending)s.cancel();const u=new SpeechSynthesisUtterance(t.replace(/~/g,''));const v=pick();if(v){u.voice=v;u.lang=v.lang}else u.lang='en-US';u.rate=Math.max(.7,S.rate);u.pitch=1;u.volume=1;setTimeout(()=>s.speak(u),350)}catch(e){}}
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',2200)}
+function confetti(){const c=$('#cf'),x=c.getContext('2d');c.width=innerWidth;c.height=innerHeight;const cols=['#ffc933','#ff5d73','#3a86ff','#1fb5a5','#a06cff'];let p=Array.from({length:90},()=>({x:innerWidth/2,y:innerHeight/3,vx:(Math.random()-.5)*14,vy:-Math.random()*13-3,r:Math.random()*6+3,c:cols[Math.random()*5|0]}));let n=0;(function f(){x.clearRect(0,0,c.width,c.height);p.forEach(a=>{a.x+=a.vx;a.y+=a.vy;a.vy+=.35;x.fillStyle=a.c;x.fillRect(a.x,a.y,a.r,a.r*1.6)});if(++n<110)requestAnimationFrame(f);else x.clearRect(0,0,c.width,c.height)})()}
+// ---- HUD / game
+const BD=[['🌱','はじめの一歩','正解1回',()=>S.total>=1],['📘','10問正解','累計10問',()=>S.total>=10],['🏅','50問正解','累計50問',()=>S.total>=50],['🔥','5コンボ','5連続正解',()=>S.best>=5],['⚡','10コンボ','10連続正解',()=>S.best>=10],['💬','会話デビュー','会話を1つクリア',()=>Object.keys(S.cleared).length>=1],['🗣️','会話5シーン','5シーンクリア',()=>Object.keys(S.cleared).length>=5],['🌍','会話マスター','全シーンクリア',()=>Object.keys(S.cleared).filter(k=>!/k/.test(k)).length>=SCA.length],['⭐','Lv3到達','XP200',()=>S.xp>=200],['👾','モンスターたいじ','5たいたおす',()=>(S.stage||0)>=5]];
+function hud(){$('#lv').textContent='Lv '+(Math.floor(S.xp/100)+1);$('#xpb').style.width=S.xp%100+'%';$('#cb').textContent='🔥'+combo;$('#hr').textContent='❤️'.repeat(S.hearts)+'🤍'.repeat(5-S.hearts);$('#snd').textContent=S.sound?'🔊':'🔇';save()}
+function right(){const l=Math.floor(S.xp/100);combo++;S.total++;S.best=Math.max(S.best,combo);S.xp+=10+Math.min(combo,10);sOk();if(combo%3==0)confetti();if(Math.floor(S.xp/100)>l){toast('🎉 レベルアップ！ Lv '+(l+2));confetti()}badges();hud()}
+function wrong(){combo=0;S.hearts=Math.max(0,S.hearts-1);sNg();hud();if(!S.hearts)$('#empty').hidden=false}
+function badges(){BD.forEach(b=>{if(b[3]()&&!S.badges.includes(b[1])){S.badges.push(b[1]);toast('🏆 バッジ獲得：'+b[1])}})}
+function addWeak(k){if(!S.weak.includes(k))S.weak.push(k);save()}
+$('#heal').onclick=()=>{S.hearts=5;$('#empty').hidden=true;hud()};
+$('#snd').onclick=()=>{S.sound=!S.sound;hud()};
+$$('nav button').forEach(b=>b.onclick=()=>go(b.dataset.t));
+function go(t){$$('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t==t));['v','c','r'].forEach(i=>$('#'+i).hidden=i!=t);if(t=='r')renderR();if(t=='c')renderC()}
+// ---- vocab
+const CRA=[['all','総合'],['e','英検3級'],['t','TOEIC基礎'],['d','日常・旅行'],['h','家庭・通勤'],['weak','苦手復習']];const CRK=[['all','ぜんぶ'],['a','どうぶつ'],['n','いろ・かず'],['f','たべもの'],['s','がっこう・かぞく'],['v','のりもの・てんき'],['weak','にがて']];let CR=CRA;
+let V={c:'all',m:'quiz',q:[],i:0,flip:false};
+function pool(){return V.c=='all'?W:V.c=='weak'?W.filter(w=>S.weak.includes(w.en)):W.filter(w=>w.c.includes(V.c))}
+function startV(){V.on=true;V.q=sh(pool());V.i=0;V.flip=false;V.eh=ehp();V.won=false;renderV()}
+function det(w){return `<div class="info"><b>${w.en}</b> <span class="mut">${ip(w)}</span> <button class="pill" data-say="${w.en}">🔊</button><br>${w.ex} <button class="pill" data-say="${w.ex}">🔊</button><br><span class="mut">${w.exj}</span><br>💡 ${w.tip}</div>`}
+function menuV(el){el.innerHTML=`<p><b>コース</b></p><div class="row">${CR.map(c=>`<button class="pill ${V.c==c[0]?'on':''}" data-c="${c[0]}">${c[1]}</button>`).join('')}</div><p><b>モード</b>${S.kid?` <span class="mut">いま ステージ${(S.stage||0)+1} ${mon()[0]}</span>`:''}</p><div class="row"><button class="pill ${V.m=='quiz'?'on':''}" data-m="quiz">${S.kid?'⚔️ バトル':'4択クイズ'}</button><button class="pill ${V.m=='card'?'on':''}" data-m="card">${S.kid?'🃏 れんしゅう':'フラッシュカード'}</button></div><p><label class="mut">🐢 読み上げ速度 <input type="range" id="rate" min=".7" max="1.2" step=".1" value="${S.rate}"> ${S.rate}x</label></p><p class="mut">🎙 声 <select id="vsel">${VO.map(v=>`<option ${pick()&&pick().name==v.name?'selected':''}>${v.name}</option>`).join('')}</select> <button class="pill" id="vtest">試聴</button></p><button class="btn b" id="go">${S.kid?'⚔️ たたかう！':'スタート'}</button>`}
+function renderV(){const el=$('#v');if(!V.on)return menuV(el);
+let h='<div class="row"><button class="pill" id="vback">← 戻る</button></div>';
+if(S.kid&&V.m=='quiz'&&V.q.length&&V.i>=V.q.length){V.q=sh(pool());V.i=0}
+if(!V.q.length)h+=`<p>${V.c=='weak'?'苦手リストは空です。いいペース！✨':'問題がありません。'}</p>`;
+else if(V.i>=V.q.length)h+=`<div style="text-align:center;padding:30px 0"><div style="font-size:56px">🎉</div><p><b>ラウンド完了！</b></p><button class="btn b" id="again">もう一度</button></div>`;
+else{const w=V.q[V.i];h+=(S.kid&&V.m=='quiz')?battleHd():`<p class="mut">${V.i+1} / ${V.q.length}</p>`;
+if(V.m=='quiz'){const o=sh([w,...sh(W.filter(x=>x.ja!=w.ja)).slice(0,3)]);h+=`${w.emo?`<div style="font-size:56px;text-align:center">${w.emo}</div>`:''}<div class="big">${w.en} <button class="pill" data-say="${w.en}">🔊</button></div><p class="mut">意味はどれ？</p>`+o.map(x=>`<button class="opt" data-a="${x.ja==w.ja?1:0}">${x.ja}</button>`).join('')+'<div id="dt"></div>'}
+else h+=`<div class="fc" id="fc">${V.flip?`<div class="big">${w.emo} ${w.ja}</div><div class="mut">${w.en} ${ip(w)}</div>${det(w)}`:`<div class="big">${w.en}</div><button class="pill" data-say="${w.en}">🔊</button><p class="mut">タップして答えを見る</p>`}</div>`+(V.flip?`<div class="row" style="margin-top:12px"><button class="btn o" id="no">もう一度</button><button class="btn" id="yes">覚えた！</button></div>`:'')}
+el.innerHTML=h;if(V.i<V.q.length&&V.m=='quiz')say(V.q[V.i].en)}
+function nextV(){V.i++;V.flip=false;if(V.won){V.eh=ehp();V.won=false}renderV()}
+$('#v').onclick=e=>{const t=e.target.closest('button,#fc'),w=V.q[V.i];if(!t)return;
+if(t.id=='vtest')return say('Hello! Let’s learn English together.');
+if(t.dataset.say){e.stopPropagation();return say(t.dataset.say)}
+if(t.dataset.c){V.c=t.dataset.c;return renderV()}
+if(t.id=='go')return startV();
+if(t.id=='vback'){V.on=false;return renderV()}
+if(t.dataset.m){V.m=t.dataset.m;return renderV()}
+if(t.id=='again')return startV();
+if(t.id=='fc'){V.flip=true;return renderV()}
+if(t.id=='yes'){right();if(V.c=='weak')S.weak=S.weak.filter(k=>k!=w.en);return nextV()}
+if(t.id=='no'){combo=0;addWeak(w.en);hud();return nextV()}
+if(t.id=='nx')return nextV();
+if(t.dataset.a!==undefined&&!t.disabled){const ok=t.dataset.a=='1';$$('#v .opt').forEach(b=>{b.disabled=true;if(b.dataset.a=='1')b.classList.add('ok')});if(ok){right();if(V.c=='weak')S.weak=S.weak.filter(k=>k!=w.en)}else{t.classList.add('ng');addWeak(w.en);toast('苦手リストに追加しました');wrong()}save();const bt=(S.kid&&V.m=='quiz')?battleHit(ok):'';$('#dt').innerHTML=bt+det(w)+'<button class="btn b" id="nx" style="margin-top:12px">'+(V.won?'つぎのステージへ！':'つぎへ')+'</button>'}};
+$('#v').oninput=e=>{if(e.target.id=='vsel'){S.voice=e.target.value;save();say('Hello! Let’s learn English together.')}if(e.target.id=='rate'){S.rate=+e.target.value;save();e.target.parentNode.lastChild.textContent=' '+S.rate+'x'}};
+// ---- conversation
+let C={s:null,i:0,m:'choice'};
+function renderC(){const el=$('#c');
+if(C.s===null){el.innerHTML=`<div class="row"><button class="pill ${C.m=='choice'?'on':''}" data-cm="choice">3択で答える</button><button class="pill ${C.m=='free'?'on':''}" data-cm="free">自由回答（マイク/入力）</button><button class="pill ${S.tr?'on':''}" id="trb">日本語訳</button></div><p><b>シーンを選ぼう</b></p><div class="grid">`+SC.map((s,i)=>`<button class="opt box" data-s="${i}"><b>${s.e}</b>${s.t}<br>${S.cleared[cid(i)]?'✅ クリア済み':'未クリア'}</button>`).join('')+'</div>';return}
+el.innerHTML=`<div class="row"><button class="pill" id="back">← 戻る</button></div><b>${SC[C.s].e} ${SC[C.s].t}</b><div id="chat" class="${S.tr?'':'hide-tr'}"></div><div id="ans"></div>`;
+for(let k=0;k<C.i;k++)bub('npc',SC[C.s].s[k][0],SC[C.s].s[k][1]),bub('me',SC[C.s].s[k][2]);
+turn()}
+function bub(w,en,ja){const c=$('#chat'),d=document.createElement('div');d.className='bub '+w;d.innerHTML=en+(w=='npc'?` <button class="pill" data-say="${en}">🔊</button>`:'')+(ja?`<small class="tr">${ja}</small>`:'');c.appendChild(d);c.scrollTop=c.scrollHeight}
+function fb(ok,m){const d=document.createElement('div');d.className='bub fb'+(ok?'':' x');d.textContent=m;$('#chat').appendChild(d);$('#chat').scrollTop=1e5}
+function turn(){const a=$('#ans');if(C.i>=SC[C.s].s.length){S.cleared[cid(C.s)]=1;S.xp+=30;confetti();badges();hud();a.innerHTML='<p><b>🎉 シーンクリア！ +30XP</b></p><button class="btn b" id="back2">シーン一覧へ</button>';return}
+const t=SC[C.s].s[C.i];bub('npc',t[0],t[1]);say(t[0]);
+a.innerHTML=C.m=='choice'?sh([[t[2],1],[t[3],0],[t[4],0]]).map(o=>`<button class="opt" data-o="${o[1]}">${o[0]}</button>`).join(''):`<div class="row"><button class="btn o" id="mic">🎤 話す</button><input type="text" id="ft" placeholder="英語で答えてみよう" autocomplete="off"><button class="btn" id="send">送信</button></div>`}
+function answer(txt,ok){const t=SC[C.s].s[C.i];bub('me',txt);if(ok){right();fb(1,'⭕ Good! 自然な返事です')}else{wrong();fb(0,'💡 例：'+t[2])}C.i++;$('#ans').innerHTML='';setTimeout(()=>{if(S.hearts||ok||1)turn()},900)}
+function mic(){const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R)return toast('音声認識に未対応です。テキストで入力してね');const r=new R();r.lang='en-US';r.onresult=e=>{$('#ft').value=e.results[0][0].transcript;send()};r.onerror=()=>toast('マイクが使えません。テキストで入力してね');try{r.start();toast('🎤 英語で話してください')}catch(e){}}
+function send(){const v=($('#ft')||{}).value;if(!v||!v.trim())return;const k=SC[C.s].s[C.i][5].split('|'),l=v.toLowerCase();answer(v.trim(),k.some(x=>l.includes(x)))}
+$('#c').onclick=e=>{const t=e.target.closest('button');if(!t)return;
+if(t.dataset.say)return say(t.dataset.say);
+if(t.dataset.s){C={s:+t.dataset.s,i:0,m:C.m};return renderC()}
+if(t.id=='back'||t.id=='back2'){C.s=null;return renderC()}
+if(t.dataset.cm){C.m=t.dataset.cm;return renderC()}
+if(t.id=='trb'){S.tr=!S.tr;save();return renderC()}
+if(t.dataset.o!==undefined){const ok=t.dataset.o=='1';return answer(t.textContent,ok)}
+if(t.id=='mic')return mic();if(t.id=='send')return send()};
+function turn2(){const t=SC[C.s].s[C.i];if(!t)return;$('#ans').innerHTML=C.m=='choice'?sh([[t[2],1],[t[3],0],[t[4],0]]).map(o=>`<button class="opt" data-o="${o[1]}">${o[0]}</button>`).join(''):`<div class="row"><button class="btn o" id="mic">🎤 話す</button><input type="text" id="ft" placeholder="英語で答えてみよう" autocomplete="off"><button class="btn" id="send">送信</button></div>`}
+$('#c').onkeydown=e=>{if(e.key=='Enter'&&e.target.id=='ft')send()};
+// ---- records
+function renderR(){const wk=S.weak.map(k=>W.find(w=>w.en==k)).filter(Boolean);
+$('#r').innerHTML=`<div class="grid"><div class="box"><b>${S.total}</b>累計正解</div><div class="box"><b>${S.best}</b>最高コンボ</div><div class="box"><b>${ncl()}/${SC.length}</b>クリアした会話</div><div class="box"><b>${S.xp}</b>XP</div><div class="box"><b>${S.stage||0}</b>たおしたモンスター</div></div><h3>バッジ</h3><div class="grid">${BD.map(b=>`<div class="box ${S.badges.includes(b[1])?'':'lock'}"><b>${b[0]}</b>${b[1]}<br><span class="mut">${b[2]}</span></div>`).join('')}</div><h3>苦手リスト (${wk.length})</h3>${wk.length?`<button class="btn o" id="rev">苦手だけ復習する</button>`:'<p class="mut">間違えた単語がここに集まります。</p>'}${wk.map(w=>`<div class="wk"><div><b>${w.en}</b> <span class="mut">${w.ja}</span></div><button class="pill" data-say="${w.en}">🔊</button><button class="pill" data-del="${w.en}">✕</button></div>`).join('')}`}
+$('#r').onclick=e=>{const t=e.target.closest('button');if(!t)return;if(t.dataset.say)return say(t.dataset.say);if(t.dataset.del){S.weak=S.weak.filter(k=>k!=t.dataset.del);save();return renderR()}if(t.id=='rev'){V.c='weak';go('v');startV()}};
+document.addEventListener('click',e=>{const t=e.target.closest('#chat [data-say]');if(t)say(t.dataset.say)});
+const ip=w=>S.kid?'（'+w.ipa+'）':'/'+w.ipa+'/';
+const MON=[['🐛','ムシムシ'],['👻','おばけん'],['🐙','タコまる'],['🦖','ガオガオ'],['👹','オニまる'],['🤖','ロボくん'],['🧟','ゾンビー'],['🐲','ドラゴン'],['👽','ウチュウじん'],['😈','まおう']];
+function mon(){return MON[(S.stage||0)%MON.length]}
+function ehp(){return 3+Math.min(5,Math.floor((S.stage||0)/2))}
+function hearts5(){return '❤️'.repeat(S.hearts)+'🤍'.repeat(5-S.hearts)}
+function battleHd(){const m=mon();return `<div class="bt"><div id="me" class="bt1">🧒<div class="mut">${hearts5()}</div></div><div class="bt2">⚔️<div class="mut">ステージ${(S.stage||0)+1}</div></div><div id="en" class="bt1">${m[0]}<div class="mut">${m[1]}</div><div class="hpb"><i id="ehp" style="width:${V.eh/ehp()*100}%"></i></div></div></div>`}
+function battleHit(ok){V.won=false;let s='';const nm=mon()[1];if(ok){const d=combo>=3?2:1;V.eh=Math.max(0,V.eh-d);$('#ehp').style.width=V.eh/ehp()*100+'%';$('#en').classList.add('hit');s=d>1?'💥 クリティカル！ -2':'⚔️ こうげき！ -1';if(!V.eh){V.won=true;S.stage=(S.stage||0)+1;S.xp+=20;confetti();hud();s+=`<br>🎉 ${nm}を やっつけた！ +20XP`}}else{$('#me').classList.add('hit');$('#me .mut').textContent=hearts5();s='💢 いたっ！ ハートが へった'}return `<p><b>${s}</b></p>`}
+function cid(i){return S.kid?'k'+i:i}
+function ncl(){return Object.keys(S.cleared).filter(k=>!!S.kid==/k/.test(k)).length}
+function applyKid(){document.body.classList.toggle('kid',!!S.kid);W=S.kid?WK:WA;SC=S.kid?SCK:SCA;CR=S.kid?CRK:CRA;V.c='all';V.on=false;C.s=null;if(S.kid)S.tr=true;$$('#kid button').forEach(b=>b.classList.toggle('on',(b.dataset.k=='1')==!!S.kid));renderV();renderC();if(!$('#r').hidden)renderR();hud()}
+$('#kid').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.k=='1';if(k==!!S.kid)return;S.kid=k;applyKid();toast(S.kid?'🧒 こどもモード':'🧑 おとなモード')};
+applyKid();
+</script></body></html>

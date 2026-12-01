@@ -188,7 +188,7 @@ const TABS = [
 const MORE_TILES = [
   ['brush','🪥','歯磨き記録','カメラガイド付き・朝と夜の記録'],
   ['migraine','🌦️','偏頭痛チェック','気圧と体調でリスク判定'],
-  ['english','🔤','英語学習','ABCと単語・クイズの進み具合'],
+  ['english','🎮','英語クエスト','ゲームで楽しく英語を学ぼう'],
   ['receipts','🧾','レシート','写真で撮ると自動で記録'],
   ['items','🔍','さがす','物の置き場所を家族で共有'],
   ['moods','🌤️','気分天気','今日の気分を天気で共有'],
@@ -224,7 +224,7 @@ let itemQuery = '', itemCat = 'すべて';
 let editItemId = null, editFoodId = null;
 let itemDraft = null, foodDraft = null; // 登録フォーム入力中の下書き（再描画で消えないよう保持）
 let moodSel = {}; // member_id -> {mood, note} 編集中の下書き
-let brushMember = '', migMember = '', engMember = '', engMode = 'cards', engCat = 'どうぶつ', quizNow = null;
+let brushMember = '', migMember = '', engMember = '';
 let migForm = null, migFormFor = ''; // 偏頭痛の体調チェック入力中の値（再描画で消えないようDOMの外で保持）
 let brushSession = null; // {memberId, slot, zone, left, timer, stream, paused}
 let MIGWX = null; // Open-Meteo の取得結果キャッシュ
@@ -1179,132 +1179,25 @@ async function migSaveLog(){
 }
 
 // ============================================================
-// 6) 英語学習（音声は端末の読み上げ機能を使用）
+// 6) 英語クエスト（Claude.ai製の単体HTMLを iframe で埋め込み）
+// 本体は同じフォルダの eigo-quest.html。開く時に接続設定を
+// localStorage 'famquest_cfg' へ書き込み、英語クエスト側が進捗を
+// Supabase（fam_quest_progress）へメンバーごとに同期する。
+// テーブル未作成・通信失敗時は端末内保存のみで動作する。
 // ============================================================
-const WORDS = [
-  // どうぶつ
-  ['dog','いぬ','どうぶつ'],['cat','ねこ','どうぶつ'],['bird','とり','どうぶつ'],['fish','さかな','どうぶつ'],['rabbit','うさぎ','どうぶつ'],['lion','ライオン','どうぶつ'],['elephant','ぞう','どうぶつ'],['monkey','さる','どうぶつ'],['bear','くま','どうぶつ'],['pig','ぶた','どうぶつ'],
-  // いろ
-  ['red','あか','いろ'],['blue','あお','いろ'],['yellow','きいろ','いろ'],['green','みどり','いろ'],['orange','オレンジ','いろ'],['pink','ピンク','いろ'],['black','くろ','いろ'],['white','しろ','いろ'],
-  // かず
-  ['one','1','かず'],['two','2','かず'],['three','3','かず'],['four','4','かず'],['five','5','かず'],['six','6','かず'],['seven','7','かず'],['eight','8','かず'],['nine','9','かず'],['ten','10','かず'],
-  // たべもの
-  ['apple','りんご','たべもの'],['banana','バナナ','たべもの'],['bread','パン','たべもの'],['milk','ぎゅうにゅう','たべもの'],['egg','たまご','たべもの'],['rice','ごはん','たべもの'],['cake','ケーキ','たべもの'],['water','みず','たべもの'],['juice','ジュース','たべもの'],['strawberry','いちご','たべもの'],
-  // がっこう
-  ['book','ほん','がっこう'],['pencil','えんぴつ','がっこう'],['desk','つくえ','がっこう'],['chair','いす','がっこう'],['bag','かばん','がっこう'],['teacher','せんせい','がっこう'],['school','がっこう','がっこう'],['friend','ともだち','がっこう'],
-  // からだ
-  ['eye','め','からだ'],['ear','みみ','からだ'],['hand','て','からだ'],['head','あたま','からだ'],['mouth','くち','からだ'],['nose','はな','からだ'],
-  // うごき
-  ['run','はしる','うごき'],['swim','およぐ','うごき'],['sing','うたう','うごき'],['read','よむ','うごき'],['write','かく','うごき'],['play','あそぶ','うごき'],['eat','たべる','うごき'],['sleep','ねむる','うごき'],
-].map(([en,ja,cat],i)=>({id:'w'+i, en, ja, cat}));
-const PHRASES = [
-  {id:'p1', en:'Hello!', ja:'こんにちは！'},
-  {id:'p2', en:'Good morning.', ja:'おはよう。'},
-  {id:'p3', en:'Thank you.', ja:'ありがとう。'},
-  {id:'p4', en:"What's your name?", ja:'お名前は？'},
-  {id:'p5', en:"I'm fine.", ja:'元気です。'},
-  {id:'p6', en:'See you!', ja:'またね！'},
-];
-const ABC_EXAMPLE = {A:'apple',B:'bird',C:'cat',D:'dog',E:'egg',F:'fish',G:'green',H:'hand',I:'ink',J:'juice',K:'king',L:'lion',M:'milk',N:'nose',O:'orange',P:'pig',Q:'queen',R:'red',S:'school',T:'teacher',U:'umbrella',V:'violin',W:'water',X:'box',Y:'yellow',Z:'zoo'};
-const ENG_CATS = [...new Set(WORDS.map(w=>w.cat))];
-function speakEn(text){
+function questCfgWrite(){
   try{
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text); u.lang='en-US'; u.rate=0.9;
-    speechSynthesis.speak(u);
+    localStorage.setItem('famquest_cfg', JSON.stringify({ url:SUPABASE_URL, key:SUPABASE_KEY, household_id:HID, member_id:MID }));
   }catch(e){ console.warn(e); }
 }
-function engProg(memberId){
-  const p = ENGPROG.find(x=>x.member_id===memberId);
-  return { learned: p&&Array.isArray(p.learned)?p.learned:[], stars: p?p.stars||0:0, stamps: p&&Array.isArray(p.stamps)?p.stamps:[] };
-}
-async function saveEngProg(memberId, prog){
-  const row = { household_id:HID, member_id:memberId, learned:prog.learned, stars:prog.stars, stamps:prog.stamps, updated_at:new Date().toISOString() };
-  const r = await sb.from('fam_english_progress').upsert(row, {onConflict:'member_id'});
-  if(r.error){ console.error(r.error); toast('進み具合の保存に失敗しました'); return false; }
-  const idx = ENGPROG.findIndex(x=>x.member_id===memberId);
-  if(idx>=0) ENGPROG[idx] = {...ENGPROG[idx], ...row}; else ENGPROG.push(row);
-  return true;
-}
-function engStampToday(prog){ if(!prog.stamps.includes(todayStr())) prog.stamps.push(todayStr()); }
 function viewEnglish(){
-  const mid = engMember || (MEMBERS[0] && MEMBERS[0].id) || '';
-  const prog = engProg(mid);
-  const total = WORDS.length + PHRASES.length;
-  const badges = [
-    {n:'🌟 はじめの一歩', ok:prog.learned.length>=1},
-    {n:'📚 たんご10こ', ok:prog.learned.length>=10},
-    {n:'🎓 たんご30こ', ok:prog.learned.length>=30},
-    {n:'🏆 ぜんぶマスター', ok:prog.learned.length>=total},
-    {n:'⭐ スター20こ', ok:prog.stars>=20},
-    {n:'📅 3日れんぞく', ok:prog.stamps.length>=3},
-  ];
-  let h = '<h2 style="margin:10px 0 2px">🔤 英語学習</h2><p class="sub">音声は端末の読み上げ機能を使います。進み具合は家族みんなのスマホから見られます。</p>';
-  h += '<div class="box"><label style="margin-top:0">だれの進み具合？</label><select onchange="engMember=this.value;quizNow=null;draw()">'+memberOptions(mid)+'</select>'
-    + '<p style="margin:10px 0 0">おぼえた <b>'+prog.learned.length+' / '+total+'</b>　⭐ スター '+prog.stars+'　📅 スタンプ '+prog.stamps.length+'日分</p>'
-    + '<div class="row" style="margin-top:6px">'+badges.map(b=>'<span class="chip" style="cursor:default;'+(b.ok?'':'opacity:.35')+'">'+b.n+'</span>').join('')+'</div></div>';
-  h += '<div class="row"><span class="chip'+(engMode==='cards'?' on':'')+'" onclick="engMode=\'cards\';draw()">📖 カード</span>'
-    + '<span class="chip'+(engMode==='abc'?' on':'')+'" onclick="engMode=\'abc\';draw()">🔤 ABC</span>'
-    + '<span class="chip'+(engMode==='quiz'?' on':'')+'" onclick="engMode=\'quiz\';draw()">🎧 クイズ</span></div>';
-
-  if(engMode==='cards'){
-    h += '<div class="row" style="margin-top:10px">' + ENG_CATS.map(c=>'<span class="chip'+(engCat===c?' on':'')+'" onclick="engCat=\''+c+'\';draw()">'+c+'</span>').join('') + '<span class="chip'+(engCat==='フレーズ'?' on':'')+'" onclick="engCat=\'フレーズ\';draw()">フレーズ</span></div>';
-    if(engCat==='フレーズ'){
-      h += '<div class="grid2" style="margin-top:10px">' + PHRASES.map(p=>{
-        const learned = prog.learned.includes(p.id);
-        return '<div class="wordcard'+(learned?' learned':'')+'"><div class="big">'+esc(p.en)+'</div><div class="sub">'+esc(p.ja)+'</div>'
-          +'<div class="row" style="justify-content:center;margin-top:8px"><button class="g" onclick="speakEn(\''+esc(p.en.replace(/'/g,"\\'"))+'\')">🔊 きく</button><button onclick="toggleLearned(\''+p.id+'\')">'+(learned?'✓ おぼえた':'おぼえた！')+'</button></div></div>';
-      }).join('') + '</div>';
-    } else {
-      h += '<div class="grid2" style="margin-top:10px">' + WORDS.filter(w=>w.cat===engCat).map(w=>{
-        const learned = prog.learned.includes(w.id);
-        return '<div class="wordcard'+(learned?' learned':'')+'"><div class="big">'+esc(w.en)+'</div><div class="sub">'+esc(w.ja)+'</div>'
-          +'<div class="row" style="justify-content:center;margin-top:8px"><button class="g" onclick="speakEn(\''+w.en+'\')">🔊 きく</button><button onclick="toggleLearned(\''+w.id+'\')">'+(learned?'✓ おぼえた':'おぼえた！')+'</button></div></div>';
-      }).join('') + '</div>';
-    }
-  }
-  else if(engMode==='abc'){
-    h += '<p class="sub" style="margin-top:10px">文字をタップすると、発音と その文字で始まる単語を読み上げます。</p><div class="grid3">'
-      + 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(L=>'<button class="letterbtn" onclick="speakEn(\''+L+'. '+ABC_EXAMPLE[L]+'\')">'+L+'<small style="display:block;font-size:.68rem;font-weight:700">'+ABC_EXAMPLE[L]+'</small></button>').join('') + '</div>';
-  }
-  else { // quiz
-    if(!quizNow) startQuiz();
-    const q = quizNow;
-    h += '<div class="box" style="text-align:center"><b>🎧 きいて えらぼう</b>'
-      + '<p class="sub">音を聞いて、正しい意味を選んでね</p>'
-      + '<button onclick="speakEn(\''+q.word.en+'\')" style="font-size:1.2rem">🔊 もう一度きく</button>'
-      + '<div class="grid2" style="margin-top:14px;text-align:stretch">'
-      + q.choices.map(c=>'<button class="'+(q.answered ? (c.id===q.word.id ? '' : 'g') : 'g')+'" '+(q.answered?'disabled':'')+' onclick="answerQuiz(\''+c.id+'\')">'+esc(c.ja)+'</button>').join('')
-      + '</div>'
-      + (q.answered ? '<p class="big" style="margin:12px 0 4px">'+(q.correct?'🎉 せいかい！ ⭐+1':'ざんねん… 正解は「'+esc(q.word.ja)+'」')+'</p><button onclick="startQuiz();draw()">つぎの問題 ▶</button>' : '')
-      + '</div>';
-  }
+  questCfgWrite(); // iframe が読み込まれる前に設定を書く（HTMLが挿入されるのはこの関数の戻り値が返った後）
+  let h = '<h2 style="margin:10px 0 2px">🎮 英語クエスト</h2>'
+    + '<p class="sub">ゲームで楽しく英語を学ぼう。進み具合は家族で共有され、どのスマホからでも続きが遊べます。</p>';
+  h += '<iframe src="eigo-quest.html" title="英語クエスト" style="display:block;width:100%;height:calc(100dvh - 240px);min-height:460px;border:2px solid var(--line);border-radius:14px;background:#fff"></iframe>';
+  h += '<p style="margin-top:10px"><a href="eigo-quest.html" target="_blank" rel="noopener">↗ 全画面で開く</a></p>'
+    + '<p class="sub">うまく表示されないときは「全画面で開く」から遊んでください。</p>';
   return h;
-}
-async function toggleLearned(id){
-  const mid = engMember; if(!mid) return;
-  const prog = engProg(mid);
-  const i = prog.learned.indexOf(id);
-  if(i>=0) prog.learned.splice(i,1); else { prog.learned.push(id); engStampToday(prog); }
-  if(await saveEngProg(mid, prog)) draw();
-}
-function startQuiz(){
-  const w = WORDS[Math.floor(Math.random()*WORDS.length)];
-  const others = WORDS.filter(x=>x.id!==w.id).sort(()=>Math.random()-0.5).slice(0,3);
-  quizNow = { word: w, choices: [w, ...others].sort(()=>Math.random()-0.5), answered:false, correct:false };
-  setTimeout(()=>speakEn(w.en), 150);
-}
-async function answerQuiz(choiceId){
-  if(!quizNow || quizNow.answered) return;
-  quizNow.answered = true;
-  quizNow.correct = choiceId === quizNow.word.id;
-  if(quizNow.correct){
-    const prog = engProg(engMember);
-    prog.stars += 1; engStampToday(prog);
-    if(!prog.learned.includes(quizNow.word.id)) prog.learned.push(quizNow.word.id);
-    await saveEngProg(engMember, prog);
-  }
-  draw();
 }
 
 // ============================================================
