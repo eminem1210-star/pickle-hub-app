@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>インビザライン交換お知らせ（家族共有）</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --bg:#0c2b33; --bg2:#10343e; --card:#123c47; --card2:#16434f;
+    --ink:#eaf7f5; --sub:#a8c8c2; --line:#1f5563;
+    --accent:#ff7a59; --accent2:#ffb59d; --teal:#2dd4bf; --gold:#ffd166;
+    --danger:#ff8fa3;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:"Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif;
+    background:linear-gradient(180deg,var(--bg) 0%,var(--bg2) 100%);
+    color:var(--ink); min-height:100vh; font-weight:500;
+  }
+  main{max-width:560px;margin:0 auto;padding:14px 14px 40px}
+  header.app{max-width:560px;margin:0 auto;padding:16px 14px 0}
+  h1{font-size:22px;font-weight:900;margin:0}
+  h2{font-size:19px;font-weight:900;margin:0 0 8px}
+  .sub{color:var(--sub);font-size:13px;line-height:1.6}
+  .box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:14px 0}
+  .hero{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 16px;margin:14px 0;text-align:center}
+  label{display:block;font-size:13px;color:var(--sub);margin:12px 0 4px;font-weight:700}
+  input,select{
+    width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);
+    background:#0a2229;color:var(--ink);font-size:16px;font-family:inherit;
+  }
+  button{
+    appearance:none;border:none;border-radius:999px;cursor:pointer;
+    background:var(--teal);color:#04302a;font-family:inherit;font-weight:900;
+    font-size:16px;padding:12px 18px;min-height:48px;
+  }
+  button:active{transform:scale(.98)}
+  button.g{background:#1d5a68;color:var(--ink)}
+  button.warn{background:var(--accent);color:#3d1305}
+  button.gold{background:var(--gold);color:#4a3200}
+  button.small{min-height:40px;padding:8px 14px;font-size:14px}
+  button:disabled{opacity:.45;cursor:default}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .kbd{background:#0a2229;border:1px solid var(--line);border-radius:8px;padding:2px 8px;font-weight:900;letter-spacing:.08em}
+  .badge{display:inline-block;background:var(--teal);color:#04302a;border-radius:999px;padding:3px 12px;font-size:12px;font-weight:900}
+  #toast{
+    position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);
+    background:#eaf7f5;color:#0c2b33;padding:10px 18px;border-radius:999px;font-weight:900;
+    opacity:0;pointer-events:none;transition:.25s;z-index:50;max-width:92vw;text-align:center;
+  }
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  /* 現況 */
+  .bignum{font-size:52px;font-weight:900;line-height:1.1}
+  .bignum .of{font-size:20px;color:var(--sub)}
+  .countdown{font-size:34px;font-weight:900;color:var(--gold);line-height:1.2}
+  .nextdate{font-size:17px;font-weight:700}
+  .bar{height:16px;background:#0a2229;border-radius:999px;overflow:hidden;border:1px solid var(--line)}
+  .bar > div{height:100%;background:linear-gradient(90deg,var(--teal),var(--gold));border-radius:999px;transition:width .4s}
+  .map{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:8px}
+  .map .cell{
+    background:#0a2229;border:1px solid var(--line);border-radius:14px;
+    text-align:center;padding:10px 0;font-size:18px;font-weight:900;color:var(--sub);
+  }
+  .map .cell.done{color:var(--teal);border-color:var(--teal)}
+  .map .cell.now{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 0 0 3px rgba(255,122,89,.35)}
+  .celebrate{font-size:20px;font-weight:900;color:var(--gold);text-align:center;padding:6px 0}
+  /* 写真 */
+  .album{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+  .album figure{margin:0;background:#0a2229;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .album img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
+  .album figcaption{font-size:11px;color:var(--sub);padding:6px 8px;line-height:1.5}
+  .album figcaption b{color:var(--ink);font-size:12px}
+  /* 番号ごとの写真ストリップ（横スクロール） */
+  .strip{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 10px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
+  .strip figure{margin:0;flex:0 0 136px;scroll-snap-align:start;background:#0a2229;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .strip img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
+  .strip figcaption{font-size:11px;color:var(--sub);padding:6px 8px;line-height:1.55}
+  .strip figcaption b{color:var(--gold);font-size:14px}
+  .map .cell{cursor:pointer;position:relative}
+  .map .cell .cnt{position:absolute;top:3px;right:5px;background:var(--gold);color:#4a3200;border-radius:999px;font-size:10px;padding:1px 6px;font-weight:900}
+  .map .cell.sel{outline:3px solid var(--gold);outline-offset:1px}
+  .cmp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+  .cmp figure{margin:0;background:#0a2229;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .cmp img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
+  .cmp figcaption{font-size:12px;color:var(--sub);padding:6px 8px;text-align:center}
+  /* おやくそく */
+  .rules{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .rule{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:12px;font-size:13.5px;line-height:1.6}
+  .rule .ico{font-size:22px;display:block;margin-bottom:4px}
+  .rule b{display:block;font-size:14.5px;margin-bottom:2px}
+  /* 履歴 */
+  .hist{list-style:none;margin:8px 0 0;padding:0}
+  .hist li{border-top:1px solid var(--line);padding:9px 2px;font-size:14.5px;display:flex;justify-content:space-between;gap:8px}
+  .hist li:first-child{border-top:none}
+  .hist .who{color:var(--sub);font-size:12px}
+  details.more{margin:14px 0}
+  details.more summary{cursor:pointer;font-weight:900;padding:6px 0}
+  .danger{color:var(--danger)}
+  .filewrap{position:relative}
+  input[type=file]{padding:10px}
+</style>
+</head>
+<body>
+
+<!-- ===================== ログイン / 登録 ===================== -->
+<div id="authView">
+  <main>
+    <div class="hero">
+      <span class="badge">FAMILY SHARE</span>
+      <h1 style="margin-top:8px">🦷 インビザライン<br>こうかん お知らせ</h1>
+      <p class="sub" style="margin:8px 0 0">家族みんなで同じデータを見て、こうかんの記録と毎日の写真を共有できます。</p>
+    </div>
+    <p class="sub" id="authMsg" style="min-height:1.2em"></p>
+
+    <div class="box">
+      <b>🔑 ログイン</b>
+      <label>家族の招待コード</label>
+      <input id="li_code" autocapitalize="characters" placeholder="例: A2B3C4">
+      <label>あなたの名前</label>
+      <input id="li_name" autocomplete="username" placeholder="登録した名前">
+      <label>PIN（4桁）</label>
+      <input id="li_pin" type="password" inputmode="numeric" maxlength="4" placeholder="••••">
+      <div class="row" style="margin-top:14px"><button onclick="doLogin()" style="flex:1">ログイン</button></div>
+    </div>
+
+    <div class="box">
+      <b>✏️ メンバー登録（招待コードをお持ちの方）</b>
+      <label>家族の招待コード</label>
+      <input id="rg_code" autocapitalize="characters" placeholder="家族から教えてもらったコード">
+      <label>あなたの名前</label>
+      <input id="rg_name" placeholder="例: パパ / ママ / さき">
+      <label>これから使うPIN（4桁の数字）</label>
+      <input id="rg_pin" type="password" inputmode="numeric" maxlength="4" placeholder="••••">
+      <div class="row" style="margin-top:14px"><button class="g" onclick="doRegister()" style="flex:1">登録してログイン</button></div>
+    </div>
+
+    <details class="more">
+      <summary>🏠 新しく家族を作る（最初の一人だけ）</summary>
+      <div class="box">
+        <label>家族の名前</label>
+        <input id="nw_family" placeholder="例: 深水家">
+        <label>あなたの名前</label>
+        <input id="nw_name" placeholder="例: パパ">
+        <label>これから使うPIN（4桁の数字）</label>
+        <input id="nw_pin" type="password" inputmode="numeric" maxlength="4" placeholder="••••">
+        <div class="row" style="margin-top:14px"><button class="g" onclick="doCreateFamily()" style="flex:1">家族を作ってログイン</button></div>
+        <p class="sub">家族を作ると「招待コード」が発行されます。家族にはこのページのURLと招待コードを伝えて、上の「メンバー登録」から入ってもらってください。</p>
+      </div>
+    </details>
+  </main>
+</div>
+
+<!-- ===================== アプリ本体 ===================== -->
+<div id="appView" style="display:none">
+  <header class="app">
+    <div class="row" style="justify-content:space-between;flex-wrap:nowrap">
+      <h1 id="hdrFamily">🦷 インビザライン</h1>
+      <button class="g small" onclick="doLogout()">ログアウト</button>
+    </div>
+    <div class="sub" id="hdrMeta"></div>
+  </header>
+  <main id="viewRoot"></main>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ============================================================
+// 設定（家族共有アプリ / PICKLE HUB と同じ Supabase プロジェクト）
+// ============================================================
+const SUPABASE_URL = 'https://slhfhxwddtxhqarkyldk.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_6ai48uMR372DwW-K6Looxw_MIWT91mp';
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+// ============================================================
+// 状態
+// ============================================================
+let HID = '', MID = '', MNAME = '', HOUSE = null; // HOUSE={id,name,invite_code}
+let SET = null;          // inv_settings の行（なければ null = 未設定）
+let EXCHANGES = [];      // inv_exchanges（新しい順）
+let PHOTOS = [];         // inv_photos（日付順）
+let compareMode = false;
+let cmpA = '', cmpB = ''; // くらべる用に選んだ写真の日付
+let photoFilter = null;   // 番号マップから選んだ番号（その番号の写真だけ表示）
+
+// ============================================================
+// 小物ユーティリティ
+// ============================================================
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toast.t); toast.t=setTimeout(()=>t.classList.remove('show'),2600); }
+function pad(n){ return String(n).padStart(2,'0'); }
+function dstr(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+function todayStr(){ return dstr(new Date()); }
+function parseD(s){ return new Date(s+'T00:00:00'); }
+function addDaysStr(s, n){ const d=parseD(s); d.setDate(d.getDate()+n); return dstr(d); }
+function diffDays(a, b){ return Math.round((parseD(b)-parseD(a))/86400000); } // b - a（日数）
+function fmtDate(s){ if(!s) return ''; const d=parseD(s); return (d.getMonth()+1)+'月'+d.getDate()+'日（'+['日','月','火','水','木','金','土'][d.getDay()]+'）'; }
+function genCode(){ const cs='ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let s=''; for(let i=0;i<6;i++) s+=cs[Math.floor(Math.random()*cs.length)]; return s; }
+function validPin(p){ return /^[0-9]{4}$/.test(p); }
+
+// ============================================================
+// 認証（招待コード + 名前 + 4桁PIN / 家族共有アプリと同じ方式）
+// ============================================================
+function authMsg(m){ $('authMsg').textContent = m || ''; }
+async function findHousehold(code){
+  const {data,error} = await sb.from('inv_households').select('*').eq('invite_code', code.toUpperCase()).maybeSingle();
+  if(error) throw error;
+  return data;
+}
+async function findMember(householdId, name){
+  const {data,error} = await sb.from('inv_members').select('*').eq('household_id', householdId).eq('name', name).maybeSingle();
+  if(error) throw error;
+  return data;
+}
+function saveSession(){ try{ localStorage.setItem('inv_auth', JSON.stringify({hid:HID, mid:MID})); }catch(e){} }
+function clearSession(){ try{ localStorage.removeItem('inv_auth'); }catch(e){} }
+async function enterApp(){
+  const {data,error} = await sb.from('inv_households').select('*').eq('id', HID).maybeSingle();
+  if(error || !data){ clearSession(); showAuth('家族の情報が見つかりませんでした。もう一度ログインしてください。'); return; }
+  HOUSE = data;
+  $('authView').style.display='none';
+  $('appView').style.display='block';
+  $('hdrFamily').textContent = '🦷 ' + HOUSE.name;
+  $('hdrMeta').innerHTML = esc(MNAME) + ' さんでログイン中 ／ 招待コード <span class="kbd">' + esc(HOUSE.invite_code) + '</span>（家族に共有）';
+  await loadAll();
+  render();
+}
+function showAuth(msg){
+  $('appView').style.display='none';
+  $('authView').style.display='block';
+  authMsg(msg||'');
+}
+function doLogout(){ HID=''; MID=''; MNAME=''; HOUSE=null; SET=null; EXCHANGES=[]; PHOTOS=[]; clearSession(); showAuth('ログアウトしました。'); }
+
+async function doLogin(){
+  const code=$('li_code').value.trim(), name=$('li_name').value.trim(), pin=$('li_pin').value.trim();
+  if(!code || !name || !validPin(pin)){ authMsg('招待コード・名前・4桁PINを入力してください。'); return; }
+  authMsg('確認中…');
+  try{
+    const house = await findHousehold(code);
+    if(!house){ authMsg('招待コードが見つかりませんでした。'); return; }
+    const mem = await findMember(house.id, name);
+    if(!mem){ authMsg('その名前はこの家族に登録されていません。先に「メンバー登録」をしてください。'); return; }
+    if(mem.pin !== pin){ authMsg('PINが違います。'); return; }
+    HID=house.id; MID=mem.id; MNAME=mem.name; saveSession(); authMsg('');
+    await enterApp(); toast('ログインしました');
+  }catch(e){ console.error(e); authMsg('通信エラーが発生しました。電波の良い場所で再読み込みしてください。'); }
+}
+async function doRegister(){
+  const code=$('rg_code').value.trim(), name=$('rg_name').value.trim(), pin=$('rg_pin').value.trim();
+  if(!code || !name || !validPin(pin)){ authMsg('招待コード・名前・4桁PIN（数字4桁）を入力してください。'); return; }
+  authMsg('登録中…');
+  try{
+    const house = await findHousehold(code);
+    if(!house){ authMsg('招待コードが見つかりませんでした。家族に確認してください。'); return; }
+    const exist = await findMember(house.id, name);
+    if(exist){ authMsg('その名前はすでに登録されています。「ログイン」から入ってください。'); return; }
+    const {data,error} = await sb.from('inv_members').insert({household_id:house.id, name, pin}).select().single();
+    if(error) throw error;
+    HID=house.id; MID=data.id; MNAME=data.name; saveSession(); authMsg('');
+    await enterApp(); toast('登録しました。ようこそ！');
+  }catch(e){ console.error(e); authMsg('通信エラーが発生しました。再読み込みしてください。'); }
+}
+async function doCreateFamily(){
+  const fam=$('nw_family').value.trim(), name=$('nw_name').value.trim(), pin=$('nw_pin').value.trim();
+  if(!fam || !name || !validPin(pin)){ authMsg('家族の名前・あなたの名前・4桁PIN（数字4桁）を入力してください。'); return; }
+  authMsg('家族を作成中…');
+  try{
+    let code='', house=null;
+    for(let i=0;i<5 && !house;i++){
+      code = genCode();
+      const r = await sb.from('inv_households').insert({name:fam, invite_code:code}).select().single();
+      if(!r.error) house = r.data;
+    }
+    if(!house) throw new Error('household create failed');
+    const {data,error} = await sb.from('inv_members').insert({household_id:house.id, name, pin}).select().single();
+    if(error) throw error;
+    HID=house.id; MID=data.id; MNAME=data.name; saveSession(); authMsg('');
+    await enterApp(); toast('家族を作りました。招待コードは ' + house.invite_code + ' です');
+  }catch(e){ console.error(e); authMsg('通信エラーが発生しました。再読み込みしてください。'); }
+}
+
+// ============================================================
+// データ読み込み（すべて household_id で絞り込み）
+// ============================================================
+async function loadAll(){
+  const [s, ex, ph] = await Promise.all([
+    sb.from('inv_settings').select('*').eq('household_id', HID).maybeSingle(),
+    sb.from('inv_exchanges').select('*').eq('household_id', HID).order('created_at', {ascending:false}),
+    sb.from('inv_photos').select('*').eq('household_id', HID).order('photo_date'),
+  ]);
+  if(s.error) throw s.error;
+  SET = s.data || null;
+  EXCHANGES = ex.error ? [] : (ex.data || []);
+  PHOTOS = ph.error ? [] : (ph.data || []);
+}
+
+// ============================================================
+// 状態の計算
+// ============================================================
+function totalCount(){ return SET.total - SET.first_number + 1; }
+function currentIndex(){ return SET.current_number - SET.first_number + 1; } // 何番目（1〜）
+function progressPct(){ return Math.round(currentIndex() / totalCount() * 100); }
+function daysLeft(){ return diffDays(todayStr(), SET.next_date); }           // 次の交換まであと何日（過ぎたらマイナス）
+function remainingExchanges(){ return SET.total - SET.current_number; }      // あと何回交換するとゴールか
+function isGoal(){ return SET.current_number >= SET.total; }
+function dayNumberOf(dateStr){ return diffDays(SET.start_date, dateStr) + 1; }
+// その日に付けていた番号：その日までに記録された交換の回数から出す
+function alignerOn(dateStr){
+  let n = SET.first_number;
+  for(const e of EXCHANGES){ if(e.exchanged_on <= dateStr) n = Math.max(n, e.to_number); }
+  // 交換履歴が無い期間は開始日からの周期でも推定する（履歴より大きい方を採用しない）
+  return Math.min(n, SET.total);
+}
+// 番号ごとの期間（写真の整理に使う）
+function periodStart(n){
+  if(n <= SET.first_number) return SET.start_date;
+  const e = EXCHANGES.find(x => x.to_number === n);
+  if(e) return e.exchanged_on;
+  return addDaysStr(SET.start_date, (n - SET.first_number) * SET.cycle_days);
+}
+function periodEnd(n){
+  const e = EXCHANGES.find(x => x.to_number === n + 1);
+  return e ? e.exchanged_on : null; // null = まだ続いている
+}
+function withinDay(p){ // その番号をつけて何日目の写真か
+  const d = diffDays(periodStart(p.aligner_number), p.photo_date) + 1;
+  return d >= 1 ? d : 1;
+}
+function photosOf(n){ return PHOTOS.filter(p => p.aligner_number === n); }
+function showPhotosFor(n){
+  photoFilter = n;
+  render();
+  const el = document.getElementById('photosBox');
+  if(el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function clearPhotoFilter(){ photoFilter = null; render(); }
+
+// ============================================================
+// おやくそく（注意書きの要約・12枚）
+// ============================================================
+const RULES = [
+  ['⏰','1日 20〜22時間 つけよう','ねる時も つけたまま。外すのは ごはんと 歯みがきの時だけだよ。'],
+  ['🪥','ごはんの後は 歯みがき','食べてかすが残ったまま戻すと 虫歯や歯肉炎の原因に。必ず歯みがきしてから戻そう。'],
+  ['🚫','つけたまま 飲食はダメ','アライナーを入れたまま食べたり飲んだりはできません。水とお茶はOK。お茶は茶渋がつくことがあるよ。'],
+  ['🧼','装置は 1日1回 歯ブラシで洗う','歯みがき粉はNG（傷がついて臭いの原因に）。煮沸消毒・塩素消毒も変形するのでアライナー本体には絶対ダメ。'],
+  ['🦷','チューイーを まんべんなく咬もう','奥歯から前歯へ順番にしっかり咬むと、指だけでは入らないアライナーがぴったり入るよ。動きが悪い所は重点的に。'],
+  ['💧','チューイーは 水洗いできる','使ったチューイーは水で洗って清潔に保とう。'],
+  ['🧴','ケースは 洗剤で洗える・ハイターもOK','ケースは洗剤で洗って大丈夫。ハイター（漂白剤）もケースだけならOK。アライナー本体には使わないでね。'],
+  ['😬','アタッチメントは つけたまま歯みがき','歯についているアタッチメントは外さないで、そのまま歯みがきしてOKだよ。'],
+  ['📦','前の2つは 捨てずに保管','今の番号の2つ前までのアライナーは取っておこう。（例：4番なら2番と3番を保管、1番は捨ててOK）'],
+  ['🏥','通院の時は 次の番号を持っていく','病院へ行く時は、その時つけている次の番号のアライナーを持参しよう。'],
+  ['🌱','慣れるまで 2日〜1週間','最初は違和感がある装置だよ。歯の動きで痛みが出ることもあるけど、少しずつ慣れていくよ。'],
+  ['↔️','外す時は 奥歯の内側から','左右どちらかの奥歯の内側に指先を入れて爪をひっかけ、両方の奥歯→前歯の順に少しずつ外そう。'],
+];
+
+// ============================================================
+// 画面描画（現況を一番上、入力は下）
+// ============================================================
+function render(){
+  const root = $('viewRoot');
+  if(!SET){ root.innerHTML = viewSetup(); return; }
+  root.innerHTML =
+    viewStatus() +
+    viewExchange() +
+    viewMap() +
+    viewPhotos() +
+    viewRules() +
+    viewHistory() +
+    viewSettings();
+  // くらべる用の選択を復元
+  if(compareMode){ const a=$('cmpA'), b=$('cmpB'); if(a) a.value = cmpA; if(b) b.value = cmpB; }
+}
+
+function viewSetup(){
+  return '<div class="box">' +
+    '<h2>🌱 はじめの設定</h2>' +
+    '<p class="sub">治療をはじめた日と、アライナーの番号を入れてね。家族の誰か一人が設定すれば、全員に同じ内容が出ます。</p>' +
+    '<label>治療をはじめた日</label>' +
+    '<input id="su_start" type="date" value="2026-11-28">' +
+    '<label>最初の番号</label>' +
+    '<input id="su_first" type="number" min="1" value="1">' +
+    '<label>全部で何番まで？</label>' +
+    '<input id="su_total" type="number" min="1" value="29">' +
+    '<label>こうかんの周期（何日ごと？）</label>' +
+    '<input id="su_cycle" type="number" min="1" value="7">' +
+    '<div class="row" style="margin-top:16px"><button onclick="saveSetup()" style="flex:1">スタートする</button></div>' +
+  '</div>';
+}
+
+function viewStatus(){
+  const left = daysLeft();
+  let countHtml;
+  if(isGoal()){
+    countHtml = '<div class="countdown">🎉 ゴール！</div><div class="nextdate">ぜんぶの アライナーが 終わったよ</div>';
+  } else if(left > 0){
+    countHtml = '<div class="countdown">あと ' + left + '日</div>' +
+      '<div class="nextdate">つぎの こうかん日は ' + fmtDate(SET.next_date) + '（' + (SET.current_number + 1) + 'ばんへ）</div>';
+  } else if(left === 0){
+    countHtml = '<div class="countdown">きょうが こうかん日！</div>' +
+      '<div class="nextdate">' + (SET.current_number + 1) + 'ばんに こうかんしよう</div>';
+  } else {
+    countHtml = '<div class="countdown danger">こうかん日を ' + (-left) + '日 すぎてるよ</div>' +
+      '<div class="nextdate">予定日は ' + fmtDate(SET.next_date) + ' でした</div>';
+  }
+  // 今週の7日ドット（今の番号をつけて何日目か）
+  const elapsed = Math.max(0, diffDays(SET.current_since, todayStr()));
+  let dots = '';
+  for(let i=0;i<SET.cycle_days;i++){
+    const on = i < Math.min(elapsed + 1, SET.cycle_days);
+    dots += '<span style="display:inline-block;width:16px;height:16px;border-radius:50%;margin:2px;' +
+      (on ? 'background:var(--teal)' : 'background:#0a2229;border:1px solid var(--line)') + '"></span>';
+  }
+  return '<div class="hero">' +
+    '<div class="bignum">' + SET.current_number + 'ばん <span class="of">/ ぜんぶで ' + SET.total + 'ばん</span></div>' +
+    countHtml +
+    '<div style="margin:10px 0 2px">' + dots + '</div>' +
+    '<div class="sub">' + SET.current_number + 'ばんを つけて ' + (elapsed + 1) + '日目（' + fmtDate(SET.current_since) + '〜）</div>' +
+    '<div class="bar" style="margin-top:12px"><div style="width:' + progressPct() + '%"></div></div>' +
+    '<div class="sub" style="margin-top:6px">' + currentIndex() + 'ばん目（' + progressPct() + '％）／ あと ' + remainingExchanges() + 'こ こうかんすると ' + SET.total + 'ばんで ゴールだよ</div>' +
+  '</div>';
+}
+
+function viewExchange(){
+  if(isGoal()){
+    return '<div class="box"><div class="celebrate">🎉 おつかれさま！ぜんぶ終わったよ 🎉</div>' +
+      '<p class="sub" style="text-align:center">間違えて進めた時は、下の「もどす」ボタンで取り消せます。</p>' +
+      undoRow() + '</div>';
+  }
+  return '<div class="box">' +
+    '<h2>🔄 こうかんの記録</h2>' +
+    '<div class="row"><button class="warn" onclick="doExchange()" style="flex:1;font-size:19px">こうかんした！（' + (SET.current_number + 1) + 'ばんへ）</button></div>' +
+    undoRow() +
+    '<details class="more"><summary>🗓️ こうかん日を ずらす（この回だけ）</summary>' +
+      '<p class="sub">' + SET.cycle_days + '日のリズムはそのままで、次のこうかん日だけを動かします。</p>' +
+      '<div class="row">' +
+        '<button class="g small" onclick="shiftNext(-1)">−1日</button>' +
+        '<button class="g small" onclick="shiftNext(1)">＋1日</button>' +
+        '<button class="g small" onclick="shiftNext(2)">＋2日</button>' +
+        '<button class="g small" onclick="shiftNext(3)">＋3日</button>' +
+      '</div>' +
+      '<label>日付で指定する</label>' +
+      '<div class="row"><input id="shift_date" type="date" value="' + SET.next_date + '" style="flex:1"><button class="g small" onclick="shiftNextToDate()">この日にする</button></div>' +
+    '</details>' +
+  '</div>';
+}
+function undoRow(){
+  if(!EXCHANGES.length) return '';
+  const last = EXCHANGES[0];
+  return '<div class="row" style="margin-top:10px"><button class="g small" onclick="undoExchange()">↩️ もどす（' + last.from_number + 'ばんに 戻る）</button></div>';
+}
+
+function viewMap(){
+  let cells = '';
+  for(let n = SET.first_number; n <= SET.total; n++){
+    let cls = n < SET.current_number ? 'cell done' : (n === SET.current_number ? 'cell now' : 'cell');
+    if(photoFilter === n) cls += ' sel';
+    const label = n < SET.current_number ? '✓<span style="font-size:12px">' + n + '</span>' : String(n);
+    const cnt = photosOf(n).length;
+    const badge = cnt ? '<span class="cnt">📸' + cnt + '</span>' : '';
+    cells += '<div class="' + cls + '" onclick="showPhotosFor(' + n + ')">' + label + badge + '</div>';
+  }
+  return '<div class="box"><h2>🗺️ 番号マップ</h2>' +
+    '<p class="sub">色がついたのが 今の番号。✓ は終わった番号だよ。<b>番号を押すと、その番号の時の写真が見れるよ。</b></p>' +
+    '<div class="map">' + cells + '</div>' +
+    '<p class="sub" style="margin-top:10px">あと ' + remainingExchanges() + 'こ こうかんすると ' + SET.total + 'ばんで ゴールだよ</p></div>';
+}
+
+function photoCardHtml(p){
+  return '<figure><img src="' + p.image_data + '" alt="' + p.day_number + '日目">' +
+    '<figcaption><b>' + p.day_number + '日目</b><br>' + p.aligner_number + 'ばん ' + withinDay(p) + '日目<br>' + fmtDate(p.photo_date) +
+    (p.created_by ? '<br>' + esc(p.created_by) : '') +
+    '<br><a href="#" onclick="deletePhoto(\'' + p.id + '\');return false" class="danger">🗑️ けす</a></figcaption></figure>';
+}
+function photoGroupHtml(n){
+  const list = photosOf(n); // PHOTOS は日付順に読み込まれている
+  const period = fmtDate(periodStart(n)) + '〜' + (periodEnd(n) ? fmtDate(periodEnd(n)) : 'いま');
+  let h = '<div style="margin-top:16px"><b style="font-size:16px">🦷 ' + n + 'ばんの写真</b> <span class="sub">（' + period + '）</span></div>';
+  if(!list.length){
+    return h + '<p class="sub">この番号の写真はまだありません。</p>';
+  }
+  h += '<p class="sub" style="margin:4px 0 0">横にスクロールして、日付順に経過をくらべよう。</p>';
+  h += '<div class="strip">' + list.map(photoCardHtml).join('') + '</div>';
+  return h;
+}
+
+function viewPhotos(){
+  const t = todayStr();
+  const hasToday = PHOTOS.some(p => p.photo_date === t);
+  let album = '';
+  if(!PHOTOS.length){
+    album = '<p class="sub">まだ写真がありません。今日の笑顔を1枚入れてみよう！</p>';
+  } else if(photoFilter !== null){
+    album = photoGroupHtml(photoFilter);
+  } else {
+    const nums = [...new Set(PHOTOS.map(p => p.aligner_number))].sort((a, b) => a - b);
+    album = nums.map(n => photoGroupHtml(n)).join('');
+  }
+  let cmp = '';
+  if(PHOTOS.length >= 2){
+    const opts = PHOTOS.map(p => '<option value="' + p.photo_date + '">' + p.day_number + '日目（' + fmtDate(p.photo_date) + '）</option>').join('');
+    cmp = '<div class="row" style="margin-top:12px"><button class="g small" onclick="toggleCompare()">📷 2枚 くらべる' + (compareMode ? '（閉じる）' : '') + '</button></div>';
+    if(compareMode){
+      if(!cmpA) cmpA = PHOTOS[0].photo_date;
+      if(!cmpB) cmpB = PHOTOS[PHOTOS.length - 1].photo_date;
+      const pa = PHOTOS.find(p => p.photo_date === cmpA), pb = PHOTOS.find(p => p.photo_date === cmpB);
+      cmp += '<div class="row" style="margin-top:10px">' +
+        '<select id="cmpA" onchange="setCmp()" style="flex:1">' + opts + '</select>' +
+        '<select id="cmpB" onchange="setCmp()" style="flex:1">' + opts + '</select></div>';
+      if(pa && pb){
+        cmp += '<div class="cmp">' +
+          '<figure><img src="' + pa.image_data + '"><figcaption>' + pa.day_number + '日目（' + fmtDate(pa.photo_date) + '）</figcaption></figure>' +
+          '<figure><img src="' + pb.image_data + '"><figcaption>' + pb.day_number + '日目（' + fmtDate(pb.photo_date) + '）</figcaption></figure></div>';
+      }
+    }
+  }
+  const filterBar = photoFilter !== null
+    ? '<div class="row" style="margin:10px 0"><span class="badge">' + photoFilter + 'ばんの写真だけ表示中</span><button class="g small" onclick="clearPhotoFilter()">全部の写真を見る</button></div>'
+    : '<p class="sub" style="margin:6px 0 0">写真は番号ごとに整理してあるよ。番号マップの番号を押しても、その番号の写真だけが見れるよ。</p>';
+  return '<div class="box" id="photosBox"><h2>📸 まいにちの しゃしん</h2>' +
+    '<p class="sub">写真は家族みんなで見られます。家族の誰が入れても全員に届くよ。</p>' +
+    filterBar +
+    (hasToday ? '<p>✅ きょうの写真は 入っているよ</p>' : '<p>きょうの写真は まだだよ。笑顔を1枚入れよう！</p>') +
+    '<label>写真の日</label>' +
+    '<input id="ph_date" type="date" value="' + t + '" max="' + t + '">' +
+    '<label>写真を えらぶ</label>' +
+    '<input id="ph_file" type="file" accept="image/*">' +
+    '<div class="row" style="margin-top:12px"><button onclick="savePhoto()" style="flex:1">写真を入れる</button></div>' +
+    '<p class="sub">同じ日の写真は入れ替えになります。大きな写真は自動で小さくしてから保存します。</p>' +
+    album + cmp +
+  '</div>';
+}
+
+function viewRules(){
+  return '<div class="box"><h2>📖 まいにちの おやくそく</h2>' +
+    '<div class="rules">' + RULES.map(r =>
+      '<div class="rule"><span class="ico">' + r[0] + '</span><b>' + esc(r[1]) + '</b>' + esc(r[2]) + '</div>'
+    ).join('') + '</div></div>';
+}
+
+function viewHistory(){
+  if(!EXCHANGES.length) return '<div class="box"><h2>📝 こうかんの きろく</h2><p class="sub">まだ記録がありません。</p></div>';
+  return '<div class="box"><h2>📝 こうかんの きろく</h2><ul class="hist">' +
+    EXCHANGES.map(e =>
+      '<li><span>' + e.from_number + 'ばん → <b>' + e.to_number + 'ばん</b></span>' +
+      '<span>' + fmtDate(e.exchanged_on) + (e.by_name ? ' <span class="who">' + esc(e.by_name) + '</span>' : '') + '</span></li>'
+    ).join('') + '</ul></div>';
+}
+
+function viewSettings(){
+  return '<details class="more"><summary>⚙️ 設定を変える</summary><div class="box">' +
+    '<label>治療をはじめた日</label>' +
+    '<input id="ed_start" type="date" value="' + SET.start_date + '">' +
+    '<label>全部で何番まで？</label>' +
+    '<input id="ed_total" type="number" min="1" value="' + SET.total + '">' +
+    '<label>こうかんの周期（何日ごと？）</label>' +
+    '<input id="ed_cycle" type="number" min="1" value="' + SET.cycle_days + '">' +
+    '<p class="sub">周期を変えると、次のこうかん日は「今の番号をつけ始めた日＋新しい周期」で計算し直します。</p>' +
+    '<div class="row" style="margin-top:10px"><button class="g" onclick="saveSettings()" style="flex:1">保存する</button></div>' +
+    '<p class="sub" style="margin-top:14px">家族メンバー：招待コード <span class="kbd">' + esc(HOUSE.invite_code) + '</span> を伝えて「メンバー登録」から入ってもらってください。</p>' +
+  '</div></details>';
+}
+
+// ============================================================
+// アクション：設定
+// ============================================================
+async function saveSetup(){
+  const start = $('su_start').value, first = parseInt($('su_first').value, 10),
+        total = parseInt($('su_total').value, 10), cycle = parseInt($('su_cycle').value, 10);
+  if(!start || !(first >= 1) || !(total >= first) || !(cycle >= 1)){ toast('入力を確認してね'); return; }
+  const row = {
+    household_id: HID, start_date: start, first_number: first, total: total, cycle_days: cycle,
+    current_number: first, current_since: start, next_date: addDaysStr(start, cycle),
+  };
+  const {data, error} = await sb.from('inv_settings').insert(row).select().single();
+  if(error){ console.error(error); toast('保存できませんでした'); return; }
+  SET = data; render(); toast('スタート！がんばろう');
+}
+async function saveSettings(){
+  const start = $('ed_start').value, total = parseInt($('ed_total').value, 10), cycle = parseInt($('ed_cycle').value, 10);
+  if(!start || !(total >= SET.current_number) || !(cycle >= 1)){ toast('入力を確認してね'); return; }
+  const patch = { start_date: start, total: total, cycle_days: cycle, next_date: addDaysStr(SET.current_since, cycle), updated_at: new Date().toISOString() };
+  const {error} = await sb.from('inv_settings').update(patch).eq('id', SET.id);
+  if(error){ console.error(error); toast('保存できませんでした'); return; }
+  Object.assign(SET, patch); render(); toast('設定を保存しました');
+}
+async function patchSettings(patch){
+  patch.updated_at = new Date().toISOString();
+  const {error} = await sb.from('inv_settings').update(patch).eq('id', SET.id);
+  if(error){ console.error(error); toast('保存できませんでした'); return false; }
+  Object.assign(SET, patch); return true;
+}
+
+// ============================================================
+// アクション：交換・ずらし・取り消し
+// ============================================================
+async function doExchange(){
+  if(isGoal()) return;
+  const today = todayStr();
+  const row = {
+    household_id: HID, from_number: SET.current_number, to_number: SET.current_number + 1,
+    exchanged_on: today, prev_since: SET.current_since, prev_next: SET.next_date, by_name: MNAME,
+  };
+  const {data, error} = await sb.from('inv_exchanges').insert(row).select().single();
+  if(error){ console.error(error); toast('記録できませんでした'); return; }
+  const ok = await patchSettings({ current_number: SET.current_number + 1, current_since: today, next_date: addDaysStr(today, SET.cycle_days) });
+  if(!ok) return;
+  EXCHANGES.unshift(data);
+  render();
+  toast(SET.current_number >= SET.total ? '🎉 ゴール！おつかれさま' : SET.current_number + 'ばんに こうかんしたよ');
+}
+async function undoExchange(){
+  const last = EXCHANGES[0];
+  if(!last) return;
+  if(!confirm('直前のこうかんを取り消して、' + last.from_number + 'ばんに戻しますか？')) return;
+  const {error} = await sb.from('inv_exchanges').delete().eq('id', last.id);
+  if(error){ console.error(error); toast('取り消せませんでした'); return; }
+  const ok = await patchSettings({ current_number: last.from_number, current_since: last.prev_since, next_date: last.prev_next });
+  if(!ok) return;
+  EXCHANGES.shift(); render(); toast('もどしました');
+}
+async function shiftNext(n){
+  const nd = addDaysStr(SET.next_date, n);
+  if(diffDays(todayStr(), nd) < -SET.cycle_days){ toast('ずらしすぎかも？確認してね'); }
+  if(await patchSettings({ next_date: nd })){ render(); toast('こうかん日を ' + fmtDate(nd) + ' にしたよ'); }
+}
+async function shiftNextToDate(){
+  const v = $('shift_date').value;
+  if(!v){ toast('日付を選んでね'); return; }
+  if(await patchSettings({ next_date: v })){ render(); toast('こうかん日を ' + fmtDate(v) + ' にしたよ'); }
+}
+
+// ============================================================
+// アクション：写真
+// ============================================================
+function resizeImage(file){
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const max = 800;
+      let w = img.width, h = img.height;
+      if(w > max || h > max){ const r = max / Math.max(w, h); w = Math.round(w * r); h = Math.round(h * r); }
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      c.getContext('2d').drawImage(img, 0, 0, w, h);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/jpeg', 0.8));
+    };
+    img.onerror = reject;
+    img.src = url;
+  });
+}
+async function savePhoto(){
+  const date = $('ph_date').value;
+  const file = $('ph_file').files && $('ph_file').files[0];
+  if(!date){ toast('日付を選んでね'); return; }
+  if(date < SET.start_date){ toast('治療を始めた日より前の写真は入れられません'); return; }
+  if(date > todayStr()){ toast('未来の写真は入れられません'); return; }
+  if(!file){ toast('写真を選んでね'); return; }
+  let dataUrl;
+  try{ dataUrl = await resizeImage(file); }
+  catch(e){ console.error(e); toast('写真を読み込めませんでした'); return; }
+  const row = {
+    household_id: HID, photo_date: date,
+    day_number: dayNumberOf(date), aligner_number: alignerOn(date),
+    image_data: dataUrl, created_by: MNAME,
+  };
+  const {error} = await sb.from('inv_photos').upsert(row, { onConflict: 'household_id,photo_date' });
+  if(error){ console.error(error); toast('保存できませんでした（写真が大きすぎるかも）'); return; }
+  await loadAll(); render(); toast(date === todayStr() ? 'きょうの写真を入れたよ' : '写真を入れたよ');
+}
+async function deletePhoto(id){
+  if(!confirm('この写真を消しますか？')) return;
+  const {error} = await sb.from('inv_photos').delete().eq('id', id);
+  if(error){ console.error(error); toast('消せませんでした'); return; }
+  await loadAll(); render(); toast('消しました');
+}
+function toggleCompare(){ compareMode = !compareMode; render(); }
+function setCmp(){ cmpA = $('cmpA').value; cmpB = $('cmpB').value; render(); }
+
+// ============================================================
+// 起動：セッション復元
+// ============================================================
+(async function boot(){
+  try{
+    const saved = JSON.parse(localStorage.getItem('inv_auth') || 'null');
+    if(saved && saved.hid && saved.mid){
+      const {data,error} = await sb.from('inv_members').select('*').eq('id', saved.mid).eq('household_id', saved.hid).maybeSingle();
+      if(!error && data){ HID = saved.hid; MID = data.id; MNAME = data.name; await enterApp(); return; }
+      clearSession();
+    }
+  }catch(e){ console.error(e); }
+  showAuth('');
+})();
+</script>
+</body>
+</html>
