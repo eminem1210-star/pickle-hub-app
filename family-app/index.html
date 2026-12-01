@@ -406,7 +406,7 @@ function draw(){
   else if(tab==='moods') root.innerHTML = viewMoods();
   else if(tab==='more') root.innerHTML = viewMore();
   else if(tab==='brush') root.innerHTML = viewBrush();
-  else if(tab==='migraine'){ root.innerHTML = viewMigraine(); loadMigraineWeather(); }
+  else if(tab==='migraine'){ root.innerHTML = viewMigraine(); ensureMigraineWeather(); }
   else if(tab==='english') root.innerHTML = viewEnglish();
   else if(tab==='invisalign'){ root.innerHTML = viewInvisalign(); invAfterRender(); }
   else if(tab==='cook') root.innerHTML = viewCook();
@@ -942,6 +942,17 @@ try{ migArea = localStorage.getItem('fam_mig_area') || 'tokai'; if(!MIG_AREAS.so
 let MIGCUR = null;      // 現在表示中の地域の解析結果
 let migWxError = '';
 let migSqlNeeded = false, migProbed = false;
+// 天気取得の状態管理（draw() が取得を呼び、取得完了がまた draw() を呼ぶ無限ループ＝フリーズを防ぐ）
+let migWxState = 'idle'; // 'idle' | 'loading' | 'done'（現在の migArea に対する取得状態）
+let migWxAttemptAt = 0;  // 最後に取得を試みた時刻（失敗直後の連続リトライ防止）
+function ensureMigraineWeather(){
+  if(migWxState === 'loading') return;                                  // 取得中は二重に始めない
+  if(migWxState === 'done' && MIGCUR && MIGCUR.area === migArea) return; // 取得済みなら何もしない
+  if(migWxState === 'done' && Date.now() - migWxAttemptAt < 30000) return; // 失敗から30秒は再試行しない
+  migWxState = 'loading';
+  migWxAttemptAt = Date.now();
+  loadMigraineWeather();
+}
 async function fetchMigWx(areaKey){
   // 1時間以内のキャッシュは再取得しない（単体版の方針を踏襲）
   try{
@@ -1026,9 +1037,10 @@ async function loadMigraineWeather(){
       if(all[migArea] && all[migArea].raw) MIGCUR = analyzeMigWx(migArea, all[migArea].raw);
     }catch(e2){}
   }
+  migWxState = 'done';
   if(tab === 'migraine') draw();
 }
-function migSetArea(k){ migArea = k; try{ localStorage.setItem('fam_mig_area', k); }catch(e){} MIGCUR = null; draw(); loadMigraineWeather(); }
+function migSetArea(k){ migArea = k; try{ localStorage.setItem('fam_mig_area', k); }catch(e){} MIGCUR = null; migWxState = 'idle'; draw(); }
 // 既存（旧形式）の行から体調要因を復元する。factors 列がある行はそれを使う
 function migFactorsOf(row){
   if(!row) return [];
