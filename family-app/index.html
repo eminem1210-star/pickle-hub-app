@@ -1663,6 +1663,12 @@ function invSetCmp(){ invCmpA = $('invCmpA').value; invCmpB = $('invCmpB').value
 let COOKLIST = [];          // fam_cook_list（買い物リスト）
 let cookTablesReady = true; // fam_cook_list が無い（SQL未実行）間は false
 let cookFilter = 'all';     // all / kid / quick / gout
+let cookRole = 'all';       // 役割タブ: all / main / side / soup / staple
+let cookMain = 'all';       // 主材料チップ: all / meat / fish / egg / veg
+let cookGenre = 'all';      // ジャンルチップ: all / wa / yo / chu / etc
+let cookLife = 'all';       // 暮らしタグチップ: all / make / bento / onepan
+let cookSetOn = false;      // 献立セット提案を表示中か
+let cookSetSeed = 0;        // セット提案の組み合わせ番号（再提案で増える）
 let cookDetailId = null;    // 開いているレシピの id
 let FRIDGEPHOTOS = [];      // fam_fridge_photos の認識待ち（pending）写真
 let fridgePhotosReady = true;
@@ -1675,15 +1681,25 @@ let rcpMonth = '';          // レシートで選択中の月（YYYY-MM）
 // [COOKLOGIC-START] レシピDB・マッチング・集計（テスト対象）
 // tags: 'kid'=子どもOK（辛くない） / 'gout'=痛風配慮（内臓・魚卵・干物・イワシ・エビ多用を主材料にしない）
 // 時短は time<=15 で判定する。ings の b:1 は調味料・米などの基本品目（マッチング集計の対象外）。
+// 分類: role（main=主菜 side=副菜 soup=汁物・スープ staple=主食）/ main（meat=肉 fish=魚 egg=卵・豆腐・大豆 veg=野菜中心）
+//       genre（wa=和食 yo=洋食 chu=中華 etc=その他）/ life（暮らしタグ: make=作り置きOK bento=お弁当OK onepan=フライパンひとつ）
+const COOK_ROLES = [['all','すべて'],['main','主菜'],['side','副菜'],['soup','汁物・スープ'],['staple','主食']];
+const COOK_MAINS = [['meat','肉'],['fish','魚'],['egg','卵・豆腐・大豆'],['veg','野菜中心']];
+const COOK_GENRES = [['wa','和食'],['yo','洋食'],['chu','中華'],['etc','その他']];
+const COOK_LIFES = [['make','🍱 作り置きOK'],['bento','🍙 お弁当OK'],['onepan','🍳 フライパンひとつ']];
+const COOK_ROLE_LABEL = { main:'主菜', side:'副菜', soup:'汁物・スープ', staple:'主食' };
+const COOK_MAIN_LABEL = { meat:'肉', fish:'魚', egg:'卵・豆腐・大豆', veg:'野菜中心' };
+const COOK_GENRE_LABEL = { wa:'和食', yo:'洋食', chu:'中華', etc:'その他' };
+const COOK_LIFE_LABEL = { make:'🍱 作り置きOK', bento:'🍙 お弁当OK', onepan:'🍳 フライパンひとつ' };
 const RECIPES = [
-{id:'oyakodon',name:'親子丼',time:15,tags:['kid','gout'],ings:[
+{id:'oyakodon',role:'staple',main:'meat',genre:'wa',life:['onepan'],name:'親子丼',time:15,tags:['kid','gout'],ings:[
  {n:'鶏もも肉',a:'1枚（300g）',w:['鶏もも','鶏肉','とり肉','チキン']},
  {n:'卵',a:'3個',w:['卵','たまご','玉子']},
  {n:'玉ねぎ',a:'1個',w:['玉ねぎ','たまねぎ','玉葱']},
  {n:'ごはん',a:'2合分',b:1},
  {n:'めんつゆ',a:'大さじ4',b:1}],
  steps:['玉ねぎは薄切り、鶏肉は一口大に切る','フライパンにめんつゆと水100mlを煮立て、玉ねぎと鶏肉を入れて5分煮る','溶き卵を回し入れ、半熟になったら火を止める','ごはんにのせて完成']},
-{id:'omurice',name:'オムライス',time:25,tags:['kid'],ings:[
+{id:'omurice',role:'staple',main:'meat',genre:'yo',life:[],name:'オムライス',time:25,tags:['kid'],ings:[
  {n:'鶏もも肉',a:'200g',w:['鶏もも','鶏肉','とり肉','チキン']},
  {n:'卵',a:'4個',w:['卵','たまご','玉子']},
  {n:'玉ねぎ',a:'1/2個',w:['玉ねぎ','たまねぎ','玉葱']},
@@ -1692,7 +1708,7 @@ const RECIPES = [
  {n:'ケチャップ',a:'大さじ5',b:1},
  {n:'バター',a:'20g',b:1}],
  steps:['鶏肉と玉ねぎを炒める','ごはんとケチャップを加えてチキンライスにする','卵に牛乳を混ぜ、バターでふんわり焼く','ライスを包んでケチャップをかける']},
-{id:'yasaiitame',name:'野菜炒め',time:10,tags:['kid','gout'],ings:[
+{id:'yasaiitame',role:'main',main:'meat',genre:'wa',life:['onepan'],name:'野菜炒め',time:10,tags:['kid','gout'],ings:[
  {n:'豚こま肉',a:'200g',w:['豚こま','豚肉','ぶた肉']},
  {n:'キャベツ',a:'1/4個',w:['キャベツ']},
  {n:'にんじん',a:'1/2本',w:['にんじん','人参']},
@@ -1701,7 +1717,7 @@ const RECIPES = [
  {n:'塩こしょう',a:'少々',b:1},
  {n:'醤油',a:'大さじ1',b:1}],
  steps:['野菜は食べやすい大きさに切る','強火で豚肉を炒める','野菜を固い順に入れて炒める','塩こしょうと醤油で味付けする']},
-{id:'nikujaga',name:'肉じゃが',time:30,tags:['kid','gout'],ings:[
+{id:'nikujaga',role:'main',main:'meat',genre:'wa',life:['make','bento'],name:'肉じゃが',time:30,tags:['kid','gout'],ings:[
  {n:'牛肉（または豚肉）',a:'200g',w:['牛肉','牛こま','豚肉','豚こま']},
  {n:'じゃがいも',a:'4個',w:['じゃがいも','ジャガイモ','じゃが芋']},
  {n:'玉ねぎ',a:'1個',w:['玉ねぎ','たまねぎ','玉葱']},
@@ -1709,21 +1725,21 @@ const RECIPES = [
  {n:'しらたき',a:'1袋',w:['しらたき','糸こんにゃく']},
  {n:'醤油・砂糖・みりん・だし',a:'適量',b:1}],
  steps:['材料を大きめに切る','肉を炒め、野菜を加える','だしと調味料を入れて20分煮る','火を止めて味をなじませる']},
-{id:'shogayaki',name:'豚の生姜焼き',time:15,tags:['kid','gout'],ings:[
+{id:'shogayaki',role:'main',main:'meat',genre:'wa',life:['bento','onepan'],name:'豚の生姜焼き',time:15,tags:['kid','gout'],ings:[
  {n:'豚ロース肉',a:'4枚',w:['豚ロース','豚肉']},
  {n:'玉ねぎ',a:'1/2個',w:['玉ねぎ','たまねぎ','玉葱']},
  {n:'キャベツ',a:'1/6個',w:['キャベツ']},
  {n:'生姜',a:'1片',b:1},
  {n:'醤油・酒・みりん',a:'適量',b:1}],
  steps:['玉ねぎは薄切り、キャベツは千切りにする','豚肉を両面焼く','すりおろし生姜と調味料を加えてからめる','キャベツと一緒に盛り付ける']},
-{id:'karaage',name:'鶏の唐揚げ',time:30,tags:['kid'],ings:[
+{id:'karaage',role:'main',main:'meat',genre:'wa',life:['bento'],name:'鶏の唐揚げ',time:30,tags:['kid'],ings:[
  {n:'鶏もも肉',a:'600g',w:['鶏もも','鶏肉','とり肉','チキン']},
  {n:'キャベツ',a:'1/6個',w:['キャベツ']},
  {n:'片栗粉・小麦粉',a:'適量',b:1},
  {n:'生姜・にんにく',a:'適量',b:1},
  {n:'醤油・酒',a:'適量',b:1}],
  steps:['鶏肉に醤油・酒・生姜で15分下味をつける','片栗粉と小麦粉をまぶす','170℃の油で4分揚げる','一度休ませ、二度揚げでカリッと仕上げる']},
-{id:'hamburger',name:'ハンバーグ',time:30,tags:['kid'],ings:[
+{id:'hamburger',role:'main',main:'meat',genre:'yo',life:['bento','make'],name:'ハンバーグ',time:30,tags:['kid'],ings:[
  {n:'合いびき肉',a:'400g',w:['合いびき','合挽き','ひき肉','挽肉']},
  {n:'玉ねぎ',a:'1個',w:['玉ねぎ','たまねぎ','玉葱']},
  {n:'卵',a:'1個',w:['卵','たまご','玉子']},
@@ -1731,7 +1747,7 @@ const RECIPES = [
  {n:'牛乳',a:'大さじ3',w:['牛乳','ミルク']},
  {n:'ケチャップ・ソース',a:'適量',b:1}],
  steps:['玉ねぎを炒めて冷ます','材料をよくこねて形を作る','両面を焼いて蒸し焼き6分','ケチャップとソースを煮詰めてかける']},
-{id:'curry',name:'カレーライス',time:40,tags:['kid','gout'],ings:[
+{id:'curry',role:'staple',main:'meat',genre:'yo',life:['make'],name:'カレーライス',time:40,tags:['kid','gout'],ings:[
  {n:'豚肉',a:'300g',w:['豚肉','豚こま','ぶた肉']},
  {n:'じゃがいも',a:'3個',w:['じゃがいも','ジャガイモ','じゃが芋']},
  {n:'玉ねぎ',a:'2個',w:['玉ねぎ','たまねぎ','玉葱']},
@@ -1739,7 +1755,7 @@ const RECIPES = [
  {n:'カレールウ',a:'1/2箱',w:['カレールウ','カレー']},
  {n:'ごはん',a:'3合分',b:1}],
  steps:['材料を切って炒める','水を加えて20分煮る','火を止めてルウを溶かす','とろみがつくまで5分煮て、ごはんにかける（子どもには甘口で）']},
-{id:'stew',name:'クリームシチュー',time:40,tags:['kid'],ings:[
+{id:'stew',role:'main',main:'meat',genre:'yo',life:['make'],name:'クリームシチュー',time:40,tags:['kid'],ings:[
  {n:'鶏もも肉',a:'300g',w:['鶏もも','鶏肉','とり肉','チキン']},
  {n:'じゃがいも',a:'3個',w:['じゃがいも','ジャガイモ','じゃが芋']},
  {n:'にんじん',a:'1本',w:['にんじん','人参']},
@@ -1748,7 +1764,7 @@ const RECIPES = [
  {n:'牛乳',a:'200ml',w:['牛乳','ミルク']},
  {n:'シチュールウ',a:'1/2箱',w:['シチュールウ','シチュー']}],
  steps:['材料を食べやすく切る','鶏肉と野菜を炒める','水と牛乳で20分煮る','ルウを溶かし、ブロッコリーを加えて5分煮る']},
-{id:'yakisoba',name:'焼きそば',time:15,tags:['kid'],ings:[
+{id:'yakisoba',role:'staple',main:'meat',genre:'etc',life:['bento','onepan'],name:'焼きそば',time:15,tags:['kid'],ings:[
  {n:'焼きそば麺',a:'3玉',w:['焼きそば']},
  {n:'豚こま肉',a:'150g',w:['豚こま','豚肉','ぶた肉']},
  {n:'キャベツ',a:'1/4個',w:['キャベツ']},
@@ -1756,14 +1772,14 @@ const RECIPES = [
  {n:'にんじん',a:'1/3本',w:['にんじん','人参']},
  {n:'付属のソース',a:'3袋',b:1}],
  steps:['材料を切る','豚肉と野菜を炒める','麺と水少々を加えてほぐす','ソースで味付けする']},
-{id:'chahan',name:'チャーハン',time:10,tags:['kid','gout'],ings:[
+{id:'chahan',role:'staple',main:'egg',genre:'chu',life:['onepan','bento'],name:'チャーハン',time:10,tags:['kid','gout'],ings:[
  {n:'卵',a:'2個',w:['卵','たまご','玉子']},
  {n:'長ねぎ',a:'1/2本',w:['長ねぎ','長葱','ねぎ','ネギ']},
  {n:'ハム',a:'4枚',w:['ハム']},
  {n:'ごはん',a:'2合分',b:1},
  {n:'醤油・塩こしょう',a:'適量',b:1}],
  steps:['ねぎとハムを切る','強火で卵とごはんを炒める','ねぎとハムを加える','醤油を鍋肌から入れて仕上げる']},
-{id:'napolitan',name:'ナポリタン',time:20,tags:['kid'],ings:[
+{id:'napolitan',role:'staple',main:'meat',genre:'yo',life:['bento'],name:'ナポリタン',time:20,tags:['kid'],ings:[
  {n:'スパゲッティ',a:'300g',w:['スパゲッティ','パスタ']},
  {n:'ウインナー',a:'5本',w:['ウインナー','ソーセージ']},
  {n:'玉ねぎ',a:'1/2個',w:['玉ねぎ','たまねぎ','玉葱']},
@@ -1771,7 +1787,7 @@ const RECIPES = [
  {n:'ケチャップ',a:'大さじ6',b:1},
  {n:'バター',a:'10g',b:1}],
  steps:['パスタを表示時間どおりゆでる','具材を炒める','ケチャップを炒めて酸味を飛ばす','パスタとバターをからめる']},
-{id:'meatsauce',name:'ミートソーススパゲッティ',time:30,tags:['kid'],ings:[
+{id:'meatsauce',role:'staple',main:'meat',genre:'yo',life:['make'],name:'ミートソーススパゲッティ',time:30,tags:['kid'],ings:[
  {n:'スパゲッティ',a:'300g',w:['スパゲッティ','パスタ']},
  {n:'ひき肉',a:'250g',w:['ひき肉','挽肉','合いびき','合挽き']},
  {n:'玉ねぎ',a:'1個',w:['玉ねぎ','たまねぎ','玉葱']},
@@ -1779,28 +1795,28 @@ const RECIPES = [
  {n:'トマト缶',a:'1缶',w:['トマト缶','ホールトマト','カットトマト']},
  {n:'ケチャップ・コンソメ',a:'適量',b:1}],
  steps:['野菜はみじん切りにする','ひき肉と野菜を炒める','トマト缶を加えて15分煮詰める','ゆでたパスタにかける']},
-{id:'mabodofu',name:'麻婆豆腐',time:15,tags:['gout'],ings:[
+{id:'mabodofu',role:'main',main:'egg',genre:'chu',life:['onepan'],name:'麻婆豆腐',time:15,tags:['gout'],ings:[
  {n:'豚ひき肉',a:'150g',w:['豚ひき肉','ひき肉','挽肉']},
  {n:'木綿豆腐',a:'1丁',w:['豆腐','木綿豆腐']},
  {n:'長ねぎ',a:'1/2本',w:['長ねぎ','長葱','ねぎ','ネギ']},
  {n:'豆板醤・味噌・醤油',a:'適量',b:1},
  {n:'片栗粉',a:'大さじ1',b:1}],
  steps:['豆腐は切って軽くゆでる','ひき肉を炒め、豆板醤を加える','水と調味料、豆腐を入れて煮る','水溶き片栗粉でとろみをつける']},
-{id:'huiguorou',name:'回鍋肉',time:20,tags:['gout'],ings:[
+{id:'huiguorou',role:'main',main:'meat',genre:'chu',life:['onepan'],name:'回鍋肉',time:20,tags:['gout'],ings:[
  {n:'豚バラ肉',a:'200g',w:['豚バラ','豚肉']},
  {n:'キャベツ',a:'1/4個',w:['キャベツ']},
  {n:'ピーマン',a:'2個',w:['ピーマン']},
  {n:'長ねぎ',a:'1/2本',w:['長ねぎ','長葱','ねぎ','ネギ']},
  {n:'甜麺醤・豆板醤',a:'適量',b:1}],
  steps:['キャベツはざく切りにする','豚肉を炒めて取り出す','野菜を強火で炒める','肉を戻し、合わせ調味料をからめる']},
-{id:'chinjao',name:'青椒肉絲',time:20,tags:['kid','gout'],ings:[
+{id:'chinjao',role:'main',main:'meat',genre:'chu',life:['onepan','bento'],name:'青椒肉絲',time:20,tags:['kid','gout'],ings:[
  {n:'豚肉（細切り）',a:'200g',w:['豚肉','豚ロース','豚こま']},
  {n:'ピーマン',a:'4個',w:['ピーマン']},
  {n:'たけのこ水煮',a:'1袋',w:['たけのこ']},
  {n:'オイスターソース・醤油',a:'適量',b:1},
  {n:'片栗粉',a:'大さじ1',b:1}],
  steps:['肉と野菜を細切りにする','肉に片栗粉をまぶして炒める','野菜を加えて強火で炒める','調味料をからめる']},
-{id:'gyoza',name:'餃子',time:45,tags:['kid'],ings:[
+{id:'gyoza',role:'main',main:'meat',genre:'chu',life:['bento'],name:'餃子',time:45,tags:['kid'],ings:[
  {n:'豚ひき肉',a:'300g',w:['豚ひき肉','ひき肉','挽肉']},
  {n:'キャベツ',a:'1/4個',w:['キャベツ']},
  {n:'ニラ',a:'1束',w:['ニラ','にら']},
@@ -1808,7 +1824,7 @@ const RECIPES = [
  {n:'長ねぎ',a:'1/2本',w:['長ねぎ','長葱','ねぎ','ネギ']},
  {n:'生姜・にんにく',a:'適量',b:1}],
  steps:['野菜はみじん切りで塩もみし、水気を絞る','肉と野菜を混ぜてあんを作る','皮で包む','焼いて水を加え蒸し焼きにし、最後にごま油でカリッと焼く']},
-{id:'harumaki',name:'春巻き',time:40,tags:['kid'],ings:[
+{id:'harumaki',role:'main',main:'meat',genre:'chu',life:['bento'],name:'春巻き',time:40,tags:['kid'],ings:[
  {n:'豚肉',a:'150g',w:['豚肉','豚こま']},
  {n:'春雨',a:'40g',w:['春雨','はるさめ']},
  {n:'にんじん',a:'1/2本',w:['にんじん','人参']},
@@ -1816,22 +1832,22 @@ const RECIPES = [
  {n:'春巻きの皮',a:'10枚',w:['春巻きの皮']},
  {n:'オイスターソース',a:'大さじ1',b:1}],
  steps:['具を炒めて冷ます','皮で巻く','170℃の油で揚げる','カラッと揚がったら完成']},
-{id:'sake_shio',name:'鮭の塩焼き',time:15,tags:['kid','gout'],ings:[
+{id:'sake_shio',role:'main',main:'fish',genre:'wa',life:['bento'],name:'鮭の塩焼き',time:15,tags:['kid','gout'],ings:[
  {n:'鮭',a:'4切れ',w:['鮭','さけ','サーモン']},
  {n:'大根',a:'1/4本',w:['大根','だいこん']},
  {n:'塩',a:'少々',b:1}],
  steps:['鮭に塩をふって10分置く','水気を拭いて焼く','両面をこんがり焼く','大根おろしを添える']},
-{id:'saba_miso',name:'さばの味噌煮',time:25,tags:['kid','gout'],ings:[
+{id:'saba_miso',role:'main',main:'fish',genre:'wa',life:['make','bento'],name:'さばの味噌煮',time:25,tags:['kid','gout'],ings:[
  {n:'さば',a:'4切れ',w:['さば','鯖']},
  {n:'生姜',a:'1片',b:1},
  {n:'味噌・酒・みりん・砂糖',a:'適量',b:1}],
  steps:['さばに熱湯をかけて臭みを取る','煮汁を煮立てる','さばと生姜を入れて15分煮る','煮汁をからめる']},
-{id:'buri_teri',name:'ぶりの照り焼き',time:20,tags:['kid','gout'],ings:[
+{id:'buri_teri',role:'main',main:'fish',genre:'wa',life:['bento'],name:'ぶりの照り焼き',time:20,tags:['kid','gout'],ings:[
  {n:'ぶり',a:'4切れ',w:['ぶり','ブリ']},
  {n:'醤油・みりん・酒・砂糖',a:'適量',b:1},
  {n:'小麦粉',a:'適量',b:1}],
  steps:['ぶりに小麦粉を薄くまぶす','両面を焼く','調味料を加えて照りが出るまで煮からめる']},
-{id:'aji_nanban',name:'あじの南蛮漬け',time:30,tags:['kid','gout'],ings:[
+{id:'aji_nanban',role:'main',main:'fish',genre:'wa',life:['make','bento'],name:'あじの南蛮漬け',time:30,tags:['kid','gout'],ings:[
  {n:'あじ',a:'4尾',w:['あじ','アジ']},
  {n:'玉ねぎ',a:'1/2個',w:['玉ねぎ','たまねぎ','玉葱']},
  {n:'にんじん',a:'1/3本',w:['にんじん','人参']},
@@ -1839,19 +1855,19 @@ const RECIPES = [
  {n:'酢・醤油・砂糖',a:'適量',b:1},
  {n:'片栗粉',a:'適量',b:1}],
  steps:['野菜は細切りにして漬け汁に浸す','あじに片栗粉をまぶして揚げる','熱いうちに漬け汁へ入れる','15分以上漬けて味をなじませる']},
-{id:'ebichili',name:'えびチリ',time:20,tags:[],ings:[
+{id:'ebichili',role:'main',main:'fish',genre:'chu',life:['bento'],name:'えびチリ',time:20,tags:[],ings:[
  {n:'えび',a:'300g',w:['えび','海老','エビ']},
  {n:'長ねぎ',a:'1/2本',w:['長ねぎ','長葱','ねぎ','ネギ']},
  {n:'ケチャップ・豆板醤',a:'適量',b:1},
  {n:'片栗粉',a:'大さじ1',b:1}],
  steps:['えびは背わたを取り、片栗粉で洗う','えびを炒めて取り出す','ソースを煮立て、えびを戻す','ねぎのみじん切りを加える']},
-{id:'nikudofu',name:'肉豆腐',time:25,tags:['kid','gout'],ings:[
+{id:'nikudofu',role:'main',main:'meat',genre:'wa',life:['make'],name:'肉豆腐',time:25,tags:['kid','gout'],ings:[
  {n:'牛肉',a:'200g',w:['牛肉','牛こま']},
  {n:'木綿豆腐',a:'1丁',w:['豆腐','木綿豆腐']},
  {n:'長ねぎ',a:'1本',w:['長ねぎ','長葱','ねぎ','ネギ']},
  {n:'醤油・砂糖・酒・だし',a:'適量',b:1}],
  steps:['豆腐とねぎを切る','煮汁で牛肉を煮る','豆腐とねぎを加えて10分煮る']},
-{id:'sukiyaki',name:'すき焼き風煮',time:25,tags:['kid'],ings:[
+{id:'sukiyaki',role:'main',main:'meat',genre:'wa',life:[],name:'すき焼き風煮',time:25,tags:['kid'],ings:[
  {n:'牛肉',a:'300g',w:['牛肉','牛こま']},
  {n:'白菜',a:'1/4株',w:['白菜','はくさい']},
  {n:'木綿豆腐',a:'1丁',w:['豆腐','木綿豆腐']},
@@ -1861,14 +1877,14 @@ const RECIPES = [
  {n:'卵',a:'2個',w:['卵','たまご','玉子']},
  {n:'割り下（醤油・砂糖・酒）',a:'適量',b:1}],
  steps:['材料を食べやすく切る','割り下を煮立て牛肉を煮る','野菜と豆腐を加えて煮る','溶き卵につけて食べる']},
-{id:'hiyashabu',name:'冷しゃぶサラダ',time:15,tags:['kid','gout'],ings:[
+{id:'hiyashabu',role:'main',main:'meat',genre:'wa',life:[],name:'冷しゃぶサラダ',time:15,tags:['kid','gout'],ings:[
  {n:'豚ロース薄切り',a:'300g',w:['豚ロース','豚肉']},
  {n:'レタス',a:'1/2個',w:['レタス']},
  {n:'きゅうり',a:'1本',w:['きゅうり','胡瓜']},
  {n:'トマト',a:'1個',w:['トマト']},
  {n:'ごまだれ・ポン酢',a:'適量',b:1}],
  steps:['豚肉をさっとゆでて冷ます','野菜を切って盛る','肉をのせてタレをかける']},
-{id:'tonjiru',name:'豚汁',time:30,tags:['kid','gout'],ings:[
+{id:'tonjiru',role:'soup',main:'meat',genre:'wa',life:['make'],name:'豚汁',time:30,tags:['kid','gout'],ings:[
  {n:'豚こま肉',a:'150g',w:['豚こま','豚肉','ぶた肉']},
  {n:'大根',a:'1/4本',w:['大根','だいこん']},
  {n:'にんじん',a:'1/2本',w:['にんじん','人参']},
@@ -1877,13 +1893,13 @@ const RECIPES = [
  {n:'長ねぎ',a:'1/2本',w:['長ねぎ','長葱','ねぎ','ネギ']},
  {n:'味噌・だし',a:'適量',b:1}],
  steps:['野菜を食べやすく切る','豚肉と野菜を炒める','だしで15分煮る','味噌を溶き入れる']},
-{id:'misoshiru',name:'豆腐とわかめの味噌汁',time:10,tags:['kid','gout'],ings:[
+{id:'misoshiru',role:'soup',main:'egg',genre:'wa',life:[],name:'豆腐とわかめの味噌汁',time:10,tags:['kid','gout'],ings:[
  {n:'絹豆腐',a:'1/2丁',w:['豆腐','絹豆腐']},
  {n:'わかめ（乾燥）',a:'大さじ2',w:['わかめ']},
  {n:'長ねぎ',a:'1/4本',w:['長ねぎ','長葱','ねぎ','ネギ']},
  {n:'味噌・だし',a:'適量',b:1}],
  steps:['だしを温める','豆腐とわかめを入れる','味噌を溶き入れ、沸騰前に火を止める']},
-{id:'kenchin',name:'けんちん汁',time:30,tags:['kid','gout'],ings:[
+{id:'kenchin',role:'soup',main:'veg',genre:'wa',life:['make'],name:'けんちん汁',time:30,tags:['kid','gout'],ings:[
  {n:'大根',a:'1/4本',w:['大根','だいこん']},
  {n:'にんじん',a:'1/2本',w:['にんじん','人参']},
  {n:'ごぼう',a:'1/2本',w:['ごぼう','牛蒡']},
@@ -1892,7 +1908,7 @@ const RECIPES = [
  {n:'こんにゃく',a:'1/2枚',w:['こんにゃく']},
  {n:'醤油・だし',a:'適量',b:1}],
  steps:['野菜を切って炒める','だしを加えて20分煮る','豆腐を崩し入れる','醤油で味を整える']},
-{id:'potofu',name:'ポトフ',time:35,tags:['kid','gout'],ings:[
+{id:'potofu',role:'soup',main:'meat',genre:'yo',life:['make'],name:'ポトフ',time:35,tags:['kid','gout'],ings:[
  {n:'ウインナー',a:'6本',w:['ウインナー','ソーセージ']},
  {n:'じゃがいも',a:'3個',w:['じゃがいも','ジャガイモ','じゃが芋']},
  {n:'にんじん',a:'1本',w:['にんじん','人参']},
@@ -1900,7 +1916,7 @@ const RECIPES = [
  {n:'キャベツ',a:'1/4個',w:['キャベツ']},
  {n:'コンソメ',a:'2個',b:1}],
  steps:['野菜は大きめに切る','水とコンソメで25分煮る','ウインナーを加えて5分煮る','塩こしょうで仕上げる']},
-{id:'clamchowder',name:'クラムチャウダー',time:30,tags:['kid','gout'],ings:[
+{id:'clamchowder',role:'soup',main:'fish',genre:'yo',life:[],name:'クラムチャウダー',time:30,tags:['kid','gout'],ings:[
  {n:'あさり',a:'200g',w:['あさり','アサリ']},
  {n:'じゃがいも',a:'2個',w:['じゃがいも','ジャガイモ','じゃが芋']},
  {n:'玉ねぎ',a:'1/2個',w:['玉ねぎ','たまねぎ','玉葱']},
@@ -1908,29 +1924,29 @@ const RECIPES = [
  {n:'牛乳',a:'300ml',w:['牛乳','ミルク']},
  {n:'小麦粉・バター',a:'適量',b:1}],
  steps:['あさりは砂抜きする','ベーコンと野菜を炒める','あさりと水で煮て、牛乳を加える','とろみをつけて塩こしょうで整える']},
-{id:'kabocha',name:'かぼちゃの煮物',time:20,tags:['kid','gout'],ings:[
+{id:'kabocha',role:'side',main:'veg',genre:'wa',life:['make','bento'],name:'かぼちゃの煮物',time:20,tags:['kid','gout'],ings:[
  {n:'かぼちゃ',a:'1/4個',w:['かぼちゃ','南瓜']},
  {n:'醤油・砂糖・みりん・だし',a:'適量',b:1}],
  steps:['かぼちゃは一口大に切る','煮汁で落し蓋をして15分煮る','煮汁が少なくなるまで煮含める']},
-{id:'ohitashi',name:'ほうれん草のおひたし',time:10,tags:['kid','gout'],ings:[
+{id:'ohitashi',role:'side',main:'veg',genre:'wa',life:['make','bento'],name:'ほうれん草のおひたし',time:10,tags:['kid','gout'],ings:[
  {n:'ほうれん草',a:'1束',w:['ほうれん草','ほうれんそう']},
  {n:'かつお節',a:'1パック',b:1},
  {n:'醤油・だし',a:'適量',b:1}],
  steps:['ほうれん草をゆでて冷水に取る','水気を絞って切る','だし醤油をかけ、かつお節をのせる']},
-{id:'kinpira',name:'きんぴらごぼう',time:15,tags:['kid','gout'],ings:[
+{id:'kinpira',role:'side',main:'veg',genre:'wa',life:['make','bento'],name:'きんぴらごぼう',time:15,tags:['kid','gout'],ings:[
  {n:'ごぼう',a:'1本',w:['ごぼう','牛蒡']},
  {n:'にんじん',a:'1/2本',w:['にんじん','人参']},
  {n:'ごま油・醤油・砂糖・みりん',a:'適量',b:1},
  {n:'白ごま',a:'少々',b:1}],
  steps:['ごぼうとにんじんを細切りにする','ごま油で炒める','調味料を加えて煮詰める','白ごまをふる']},
-{id:'hijiki',name:'ひじきの煮物',time:25,tags:['kid','gout'],ings:[
+{id:'hijiki',role:'side',main:'veg',genre:'wa',life:['make','bento'],name:'ひじきの煮物',time:25,tags:['kid','gout'],ings:[
  {n:'ひじき（乾燥）',a:'20g',w:['ひじき']},
  {n:'大豆水煮',a:'100g',w:['大豆']},
  {n:'にんじん',a:'1/2本',w:['にんじん','人参']},
  {n:'油揚げ',a:'1枚',w:['油揚げ','あぶらあげ']},
  {n:'醤油・砂糖・だし',a:'適量',b:1}],
  steps:['ひじきは水で戻す','材料を炒める','だしと調味料で15分煮る','煮汁が少なくなるまで煮る']},
-{id:'chikuzenni',name:'筑前煮',time:40,tags:['kid','gout'],ings:[
+{id:'chikuzenni',role:'main',main:'meat',genre:'wa',life:['make','bento'],name:'筑前煮',time:40,tags:['kid','gout'],ings:[
  {n:'鶏もも肉',a:'250g',w:['鶏もも','鶏肉','とり肉','チキン']},
  {n:'れんこん',a:'1節',w:['れんこん','蓮根']},
  {n:'にんじん',a:'1本',w:['にんじん','人参']},
@@ -1940,7 +1956,7 @@ const RECIPES = [
  {n:'里芋',a:'4個',w:['里芋','さといも']},
  {n:'醤油・砂糖・だし',a:'適量',b:1}],
  steps:['材料を乱切りにする','鶏肉と野菜を炒める','だしと調味料で25分煮る','照りが出るまで煮詰める']},
-{id:'takikomi',name:'炊き込みご飯',time:15,tags:['kid','gout'],ings:[
+{id:'takikomi',role:'staple',main:'meat',genre:'wa',life:['bento','make'],name:'炊き込みご飯',time:15,tags:['kid','gout'],ings:[
  {n:'鶏もも肉',a:'150g',w:['鶏もも','鶏肉','とり肉','チキン']},
  {n:'ごぼう',a:'1/2本',w:['ごぼう','牛蒡']},
  {n:'にんじん',a:'1/2本',w:['にんじん','人参']},
@@ -1949,7 +1965,7 @@ const RECIPES = [
  {n:'米',a:'2合',b:1},
  {n:'醤油・酒・だし',a:'適量',b:1}],
  steps:['具を小さく切る','米と調味料、具を炊飯器に入れる','炊き上がったら蒸らして混ぜる']},
-{id:'okonomiyaki',name:'お好み焼き',time:25,tags:['kid'],ings:[
+{id:'okonomiyaki',role:'staple',main:'meat',genre:'etc',life:['bento'],name:'お好み焼き',time:25,tags:['kid'],ings:[
  {n:'豚バラ肉',a:'150g',w:['豚バラ','豚肉']},
  {n:'キャベツ',a:'1/3個',w:['キャベツ']},
  {n:'卵',a:'2個',w:['卵','たまご','玉子']},
@@ -1957,7 +1973,7 @@ const RECIPES = [
  {n:'ソース・マヨネーズ',a:'適量',b:1},
  {n:'青のり・かつお節',a:'適量',b:1}],
  steps:['キャベツは千切りにする','粉・卵・水とキャベツを混ぜる','豚肉をのせて両面焼く','ソースとマヨネーズをかける']},
-{id:'yakiudon',name:'焼きうどん',time:15,tags:['kid'],ings:[
+{id:'yakiudon',role:'staple',main:'meat',genre:'wa',life:['onepan','bento'],name:'焼きうどん',time:15,tags:['kid'],ings:[
  {n:'うどん',a:'2玉',w:['うどん']},
  {n:'豚こま肉',a:'100g',w:['豚こま','豚肉','ぶた肉']},
  {n:'キャベツ',a:'1/6個',w:['キャベツ']},
@@ -1965,55 +1981,55 @@ const RECIPES = [
  {n:'醤油・ソース',a:'適量',b:1},
  {n:'かつお節',a:'1パック',b:1}],
  steps:['材料を切る','肉と野菜を炒める','うどんと水少々を加えて炒める','味付けしてかつお節をのせる']},
-{id:'tuna_pasta',name:'ツナとキャベツのパスタ',time:15,tags:['kid','gout'],ings:[
+{id:'tuna_pasta',role:'staple',main:'fish',genre:'yo',life:[],name:'ツナとキャベツのパスタ',time:15,tags:['kid','gout'],ings:[
  {n:'スパゲッティ',a:'200g',w:['スパゲッティ','パスタ']},
  {n:'ツナ缶',a:'1缶',w:['ツナ']},
  {n:'キャベツ',a:'1/6個',w:['キャベツ']},
  {n:'醤油・バター',a:'適量',b:1}],
  steps:['パスタをゆでる（キャベツも一緒にゆでる）','ツナを油ごとフライパンに入れる','パスタとキャベツをからめる','醤油とバターで味付けする']},
-{id:'atsuage',name:'厚揚げステーキ',time:15,tags:['kid','gout'],ings:[
+{id:'atsuage',role:'main',main:'egg',genre:'wa',life:['onepan'],name:'厚揚げステーキ',time:15,tags:['kid','gout'],ings:[
  {n:'厚揚げ',a:'2枚',w:['厚揚げ','あつあげ']},
  {n:'長ねぎ',a:'1/2本',w:['長ねぎ','長葱','ねぎ','ネギ']},
  {n:'大根',a:'1/6本',w:['大根','だいこん']},
  {n:'生姜・醤油',a:'適量',b:1}],
  steps:['厚揚げは熱湯で油抜きする','両面をこんがり焼く','ねぎと大根おろしをのせ、醤油をかける']},
-{id:'nasu_miso',name:'なすの味噌炒め',time:15,tags:['kid','gout'],ings:[
+{id:'nasu_miso',role:'side',main:'veg',genre:'wa',life:['onepan','make','bento'],name:'なすの味噌炒め',time:15,tags:['kid','gout'],ings:[
  {n:'なす',a:'3本',w:['なす','茄子']},
  {n:'ピーマン',a:'2個',w:['ピーマン']},
  {n:'味噌・砂糖・みりん',a:'適量',b:1},
  {n:'ごま油',a:'大さじ1',b:1}],
  steps:['なすとピーマンを乱切りにする','なすを多めの油で炒める','ピーマンを加える','合わせ味噌をからめる']},
-{id:'goya',name:'ゴーヤチャンプルー',time:20,tags:['gout'],ings:[
+{id:'goya',role:'main',main:'egg',genre:'etc',life:['onepan'],name:'ゴーヤチャンプルー',time:20,tags:['gout'],ings:[
  {n:'ゴーヤ',a:'1本',w:['ゴーヤ','ごーや']},
  {n:'木綿豆腐',a:'1丁',w:['豆腐','木綿豆腐']},
  {n:'卵',a:'2個',w:['卵','たまご','玉子']},
  {n:'豚こま肉',a:'150g',w:['豚こま','豚肉','ぶた肉']},
  {n:'かつお節・醤油',a:'適量',b:1}],
  steps:['ゴーヤは薄切りにして塩もみする','豆腐を焼いて取り出す','豚肉とゴーヤを炒める','豆腐と卵を戻して仕上げる']},
-{id:'iwashi',name:'いわしの蒲焼き',time:20,tags:['kid'],ings:[
+{id:'iwashi',role:'main',main:'fish',genre:'wa',life:['bento'],name:'いわしの蒲焼き',time:20,tags:['kid'],ings:[
  {n:'いわし',a:'6尾',w:['いわし','イワシ','鰯']},
  {n:'小麦粉',a:'適量',b:1},
  {n:'醤油・みりん・砂糖',a:'適量',b:1},
  {n:'白ごま',a:'少々',b:1}],
  steps:['いわしは手開きにして小麦粉をまぶす','両面を焼く','タレを煮詰めてからめる','白ごまをふる']},
-{id:'rebanira',name:'レバニラ炒め',time:15,tags:[],ings:[
+{id:'rebanira',role:'main',main:'meat',genre:'chu',life:['onepan'],name:'レバニラ炒め',time:15,tags:[],ings:[
  {n:'豚レバー',a:'250g',w:['レバー']},
  {n:'ニラ',a:'1束',w:['ニラ','にら']},
  {n:'もやし',a:'1袋',w:['もやし']},
  {n:'生姜・醤油・酒',a:'適量',b:1}],
  steps:['レバーは血抜きして下味をつける','レバーを炒めて取り出す','もやしとニラを炒める','レバーを戻して味付けする']},
-{id:'tarako_pasta',name:'たらこパスタ',time:15,tags:['kid'],ings:[
+{id:'tarako_pasta',role:'staple',main:'fish',genre:'yo',life:[],name:'たらこパスタ',time:15,tags:['kid'],ings:[
  {n:'スパゲッティ',a:'200g',w:['スパゲッティ','パスタ']},
  {n:'たらこ',a:'2腹',w:['たらこ','タラコ']},
  {n:'牛乳',a:'大さじ2',w:['牛乳','ミルク']},
  {n:'バター',a:'20g',b:1},
  {n:'のり',a:'少々',b:1}],
  steps:['パスタを表示時間どおりゆでる','たらこは皮を取ってバターと混ぜる','パスタと牛乳をからめる','刻みのりをのせる']},
-{id:'himono',name:'あじの開き焼き',time:10,tags:['kid'],ings:[
+{id:'himono',role:'main',main:'fish',genre:'wa',life:['bento'],name:'あじの開き焼き',time:10,tags:['kid'],ings:[
  {n:'あじの開き',a:'2枚',w:['あじの開き','干物','ひもの']},
  {n:'大根',a:'1/6本',w:['大根','だいこん']}],
  steps:['あじの開きを焼く','皮目をパリッと焼き上げる','大根おろしを添える']},
-{id:'sanma',name:'さんまの塩焼き',time:15,tags:['kid','gout'],ings:[
+{id:'sanma',role:'main',main:'fish',genre:'wa',life:[],name:'さんまの塩焼き',time:15,tags:['kid','gout'],ings:[
  {n:'さんま',a:'4尾',w:['さんま','サンマ','秋刀魚']},
  {n:'大根',a:'1/4本',w:['大根','だいこん']},
  {n:'塩',a:'少々',b:1}],
@@ -2035,12 +2051,41 @@ function cookMatch(recipe, stockNames){
   counted.forEach(i => (cookIngHas(i, stockNames) ? have : miss).push(i));
   return { have, miss, total: counted.length, score: counted.length ? have.length / counted.length : 0 };
 }
-// 絞り込み＋在庫が多い順に並べ替え（同点は不足が少ない順→短時間順）
+// 絞り込み条件を満たすか。f = {tag, role, main, genre, life}（いずれも 'all' 可）
+// skip に次元名を渡すと、その次元だけ条件から外す（件数表示用：その分類を選んだら何品になるか）
+function cookPass(r, f, skip){
+  f = f || {};
+  if(skip !== 'tag' && f.tag && f.tag !== 'all'){
+    if(f.tag === 'quick' ? r.time > 15 : !(r.tags || []).includes(f.tag)) return false;
+  }
+  if(skip !== 'role' && f.role && f.role !== 'all' && r.role !== f.role) return false;
+  if(skip !== 'main' && f.main && f.main !== 'all' && r.main !== f.main) return false;
+  if(skip !== 'genre' && f.genre && f.genre !== 'all' && r.genre !== f.genre) return false;
+  if(skip !== 'life' && f.life && f.life !== 'all' && !(r.life || []).includes(f.life)) return false;
+  return true;
+}
+// 分類ごとの件数（その次元以外の絞り込みを適用したうえでの件数）
+function cookCountBy(recipes, f, dim, key){
+  return recipes.filter(r => cookPass(r, f, dim) && (dim === 'life' ? (r.life || []).includes(key) : r[dim] === key)).length;
+}
+// 絞り込み＋在庫が多い順に並べ替え（同点は不足が少ない順→短時間順）。filter は文字列（従来）でも条件オブジェクトでも可
 function cookRank(recipes, stockNames, filter){
+  const f = (typeof filter === 'string' || !filter) ? { tag: filter || 'all' } : filter;
   return recipes
-    .filter(r => !filter || filter === 'all' || (filter === 'quick' ? r.time <= 15 : (r.tags || []).includes(filter)))
+    .filter(r => cookPass(r, f))
     .map(r => ({ r, m: cookMatch(r, stockNames) }))
     .sort((a, b) => (b.m.have.length - a.m.have.length) || (a.m.miss.length - b.m.miss.length) || (a.r.time - b.r.time));
+}
+// 献立セット提案：主菜1＋副菜1＋汁物1を、在庫マッチの良い順に組み立てる
+// seed を変えると上位候補の中で組み合わせが変わる（「別の組み合わせ」用）。各役割の上位3品から選ぶ
+function cookSetMenu(recipes, stockNames, seed){
+  const pick = role => {
+    const list = cookRank(recipes.filter(r => r.role === role), stockNames, 'all');
+    if(!list.length) return null;
+    const top = list.slice(0, Math.min(3, list.length));
+    return top[Math.abs(seed || 0) % top.length];
+  };
+  return { main: pick('main'), side: pick('side'), soup: pick('soup') };
 }
 // 不足食材の名前だけを抽出（買い物リスト追加用）
 function cookMissingItems(recipe, stockNames){ return cookMatch(recipe, stockNames).miss.map(i => i.n); }
@@ -2166,16 +2211,62 @@ async function fridgePhotoDelete(id){
 // ============================================================
 function cookStock(){ return cookStockNames(FOODS); }
 function cookTagBadges(r){
-  let t = '';
+  let t = '<span class="badge" style="background:var(--sub)">' + (COOK_ROLE_LABEL[r.role] || '') + '・' + (COOK_MAIN_LABEL[r.main] || '') + '・' + (COOK_GENRE_LABEL[r.genre] || '') + '</span> ';
   if((r.tags || []).includes('kid')) t += '<span class="badge" style="background:var(--ac)">🧒 子どもOK</span> ';
-  if((r.tags || []).includes('gout')) t += '<span class="badge" style="background:#4dabf7">💧 痛風配慮</span>';
+  if((r.tags || []).includes('gout')) t += '<span class="badge" style="background:#4dabf7">💧 痛風配慮</span> ';
+  (r.life || []).forEach(k => { t += '<span class="badge" style="background:#e8590c">' + COOK_LIFE_LABEL[k] + '</span> '; });
   return t;
 }
+// 現在の絞り込み条件（オブジェクト形式）
+function cookCond(){ return { tag: cookFilter, role: cookRole, main: cookMain, genre: cookGenre, life: cookLife }; }
 function cookFilterChips(){
   const fs = [['all', 'すべて'], ['kid', '🧒 子どもOK'], ['quick', '⏱ 時短15分以内'], ['gout', '💧 痛風配慮']];
   return fs.map(([k, l]) => '<span class="chip' + (cookFilter === k ? ' on' : '') + '" onclick="cookSetFilter(\'' + k + '\')">' + l + '</span>').join('');
 }
+// 役割タブ（件数つき）
+function cookRoleTabs(){
+  const f = cookCond();
+  return COOK_ROLES.map(([k, l]) => {
+    const n = k === 'all' ? RECIPES.filter(r => cookPass(r, f, 'role')).length : cookCountBy(RECIPES, f, 'role', k);
+    return '<span class="chip' + (cookRole === k ? ' on' : '') + '" style="font-size:.95rem" onclick="cookSetRole(\'' + k + '\')">' + l + '（' + n + '）</span>';
+  }).join('');
+}
+// 主材料・ジャンル・暮らしタグのチップ（件数つき、先頭は「問わない」）
+function cookDimChips(dim, pairs, cur, fn){
+  const f = cookCond();
+  let h = '<span class="chip' + (cur === 'all' ? ' on' : '') + '" onclick="' + fn + '(\'all\')">問わない</span>';
+  h += pairs.map(([k, l]) => '<span class="chip' + (cur === k ? ' on' : '') + '" onclick="' + fn + '(\'' + k + '\')">' + l + '（' + cookCountBy(RECIPES, f, dim, k) + '）</span>').join('');
+  return h;
+}
 function cookSetFilter(k){ cookFilter = k; cookDetailId = null; draw(); }
+function cookSetRole(k){ cookRole = k; cookDetailId = null; draw(); }
+function cookSetMain(k){ cookMain = k; cookDetailId = null; draw(); }
+function cookSetGenre(k){ cookGenre = k; cookDetailId = null; draw(); }
+function cookSetLife(k){ cookLife = k; cookDetailId = null; draw(); }
+function cookMakeSet(){ cookSetOn = true; cookSetSeed = 0; cookDetailId = null; draw(); }
+function cookAnotherSet(){ cookSetSeed++; draw(); }
+// 献立セット提案の箱（主菜＋副菜＋汁物）
+function cookSetHtml(stock){
+  if(!cookSetOn){
+    return '<div class="box"><b>🍱 今日の献立セット</b><p class="sub">主菜・副菜・汁物を、冷蔵庫にある食材に合わせて自動で組み立てます。</p>'
+      + '<div class="row"><button onclick="cookMakeSet()" style="flex:1">🍱 献立セットを作る</button></div></div>';
+  }
+  const set = cookSetMenu(RECIPES, stock, cookSetSeed);
+  const item = (label, x) => {
+    if(!x) return '<div style="border-top:1px solid var(--line);padding:7px 0"><span class="sub">' + label + '</span><div>（候補がありません）</div></div>';
+    const miss = x.m.miss.length === 0
+      ? '<span style="color:var(--ac);font-weight:800">✅ 今ある食材で作れる</span>'
+      : '<span style="color:var(--warn);font-weight:800">あと' + x.m.miss.length + '品で作れる</span>';
+    return '<div style="border-top:1px solid var(--line);padding:7px 0"><span class="sub">' + label + '</span>'
+      + '<div class="row" style="justify-content:space-between;flex-wrap:nowrap"><span class="big" style="cursor:pointer" onclick="cookOpen(\'' + x.r.id + '\')">' + esc(x.r.name) + '</span><span class="sub">⏱ 約' + x.r.time + '分</span></div>'
+      + '<div>' + miss + '</div>'
+      + '<div class="row" style="margin-top:4px"><button class="g" onclick="cookOpen(\'' + x.r.id + '\')">くわしく見る</button>'
+      + (x.m.miss.length ? '<button class="g" onclick="cookAddMissing(\'' + x.r.id + '\')">🛒 足りない食材を追加</button>' : '') + '</div></div>';
+  };
+  return '<div class="box"><b>🍱 今日の献立セット</b><p class="sub">冷蔵庫にある食材を多く使える組み合わせです。名前を押すと作り方が見られます。</p>'
+    + item('主菜', set.main) + item('副菜', set.side) + item('汁物', set.soup)
+    + '<div class="row" style="margin-top:8px"><button onclick="cookAnotherSet()" style="flex:1">🔀 別の組み合わせを見る</button></div></div>';
+}
 function cookOpen(id){ cookDetailId = id; draw(); window.scrollTo(0, 0); }
 function cookBack(){ cookDetailId = null; draw(); }
 function viewCook(){
@@ -2189,13 +2280,25 @@ function viewCook(){
     if(r) return h + cookDetailHtml(r, stock);
     cookDetailId = null;
   }
+  h += cookSetHtml(stock);
   h += '<div class="box"><b>🧊 冷蔵庫にある食材（' + stock.length + '品）</b>'
     + (stock.length
       ? '<div class="row" style="margin-top:6px">' + stock.map(s => '<span class="chip" style="cursor:default">' + esc(s) + '</span>').join('') + '</div>'
       : '<p class="sub">冷蔵庫に登録された食材がありません。「冷蔵庫」タブから食材を登録すると、作れる料理が上に来ます。</p>')
     + '</div>';
-  h += '<div class="row" style="margin:10px 0 2px">' + cookFilterChips() + '</div>';
-  h += cookRank(RECIPES, stock, cookFilter).map(({ r, m }) => cookCardHtml(r, m)).join('');
+  h += '<b style="display:block;margin:12px 0 2px">役割で探す</b>'
+    + '<div class="row" style="margin:2px 0">' + cookRoleTabs() + '</div>';
+  h += '<div class="box"><b>こまかく絞り込む</b>'
+    + '<div class="sub" style="margin-top:6px">おすすめ条件</div><div class="row" style="margin:2px 0">' + cookFilterChips() + '</div>'
+    + '<div class="sub" style="margin-top:8px">主材料</div><div class="row" style="margin:2px 0">' + cookDimChips('main', COOK_MAINS, cookMain, 'cookSetMain') + '</div>'
+    + '<div class="sub" style="margin-top:8px">ジャンル</div><div class="row" style="margin:2px 0">' + cookDimChips('genre', COOK_GENRES, cookGenre, 'cookSetGenre') + '</div>'
+    + '<div class="sub" style="margin-top:8px">暮らしタグ</div><div class="row" style="margin:2px 0">' + cookDimChips('life', COOK_LIFES, cookLife, 'cookSetLife') + '</div></div>';
+  const ranked = cookRank(RECIPES, stock, cookCond());
+  h += '<b style="display:block;margin:12px 0 2px">料理の一覧（' + ranked.length + '品）</b>'
+    + '<p class="sub" style="margin:0 0 6px">冷蔵庫にある食材を多く使える順に並んでいます。</p>';
+  h += ranked.length
+    ? ranked.map(({ r, m }) => cookCardHtml(r, m)).join('')
+    : '<div class="box"><p class="sub">条件に合う料理がありません。絞り込みをゆるめてみてください。</p></div>';
   h += cookListHtml();
   return h;
 }
