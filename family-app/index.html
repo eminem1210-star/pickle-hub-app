@@ -103,7 +103,13 @@ details.more summary{font-weight:800;cursor:pointer;padding:8px 0}
 .game-stage{background:#10151c;border:4px solid #2e3b4a;border-radius:14px;padding:12px;color:#e8edf2;margin-top:10px}
 .game-stage .gscore{font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:700;color:#ffd43b;font-size:1.05rem;letter-spacing:.03em;min-height:1.4em}
 .game-stage .gmsg{font-weight:800;font-size:1.1rem;text-align:center;min-height:1.5em;margin:6px 0;color:#e8edf2}
-.game-canvas{display:block;margin:8px auto;background:#0b3d2e;border:3px solid #2f9e44;border-radius:8px;max-width:100%;touch-action:none}
+.game-canvas{display:block;margin:8px auto;background:#0b3d2e;border:3px solid #2f9e44;border-radius:8px;max-width:100%;max-height:44dvh;touch-action:none}
+button{touch-action:manipulation}
+.gpad button,.grow-btns button,.mole-cell,.mem-card,.color-btn,.gbtn,.reflex-box{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+body.gamemode header.app{display:none}
+body.gamemode main{padding-top:2px}
+body.gamemode{overscroll-behavior:none}
+body.gamemode .game-stage{padding:10px;margin-top:6px}
 .gbtn{font-family:inherit;font-weight:900;border:3px solid #2e3b4a;background:#ffd43b;color:#10151c;border-radius:12px;padding:12px 18px;font-size:1.05rem;cursor:pointer;min-height:52px}
 .gbtn:active{transform:translateY(2px)}
 .gpad{display:grid;grid-template-columns:repeat(3,64px);gap:8px;justify-content:center;margin-top:10px}
@@ -465,6 +471,7 @@ function renderTabs(){
 }
 function goTab(k){ stopBrushSession(false); stopAllGames(); if(k!=='games') gameSel=null; tab=k; moodSel={}; renderTabs(); draw(); window.scrollTo(0,0); }
 function draw(){
+  document.body.classList.toggle('gamemode', tab==='games' && !!gameSel);
   const root=$('viewRoot');
   if(tab==='board') root.innerHTML = viewBoard();
   else if(tab==='items') root.innerHTML = viewItems();
@@ -1310,7 +1317,7 @@ function viewEnglish(){
   questCfgWrite(); // iframe が読み込まれる前に設定を書く（HTMLが挿入されるのはこの関数の戻り値が返った後）
   let h = '<h2 style="margin:10px 0 2px">🎮 英語クエスト</h2>'
     + '<p class="sub">ゲームで楽しく英語を学ぼう。進み具合は家族で共有され、どのスマホからでも続きが遊べます。</p>';
-  h += '<iframe src="eigo-quest.html" title="英語クエスト" style="display:block;width:100%;height:calc(100dvh - 240px);min-height:460px;border:2px solid var(--line);border-radius:14px;background:#fff"></iframe>';
+  h += '<iframe src="eigo-quest.html" title="英語クエスト" style="display:block;width:100%;height:calc(100dvh - 190px);min-height:380px;border:2px solid var(--line);border-radius:14px;background:#fff"></iframe>';
   h += '<p style="margin-top:10px"><a href="eigo-quest.html" target="_blank" rel="noopener">↗ 全画面で開く</a></p>'
     + '<p class="sub">うまく表示されないときは「全画面で開く」から遊んでください。</p>';
   return h;
@@ -3001,8 +3008,8 @@ function renderSnake(){
     + gScore('snkScore')
     + '<canvas id="snkCv" class="game-canvas" width="300" height="300"></canvas>'
     + '<div style="text-align:center"><button class="gbtn" id="snkBtn" onclick="startSnake()">▶ スタート</button></div>'
-    + '<div class="gpad"><span class="sp"></span><button onclick="snkDir(0,-1)">⬆</button><span class="sp"></span>'
-    + '<button onclick="snkDir(-1,0)">⬅</button><button onclick="snkDir(0,1)">⬇</button><button onclick="snkDir(1,0)">➡</button></div>'
+    + '<div class="gpad"><span class="sp"></span><button onpointerdown="snkDir(0,-1)">⬆</button><span class="sp"></span>'
+    + '<button onpointerdown="snkDir(-1,0)">⬅</button><button onpointerdown="snkDir(0,1)">⬇</button><button onpointerdown="snkDir(1,0)">➡</button></div>'
     + '<p class="sub" style="color:#93a3b5;text-align:center;margin-bottom:0">ボタンか矢印キーで操作できます</p>');
   snkDraw(); snkScoreShow();
 }
@@ -3054,7 +3061,7 @@ function renderBreakout(){
     + gScore('brkScore')
     + '<canvas id="brkCv" class="game-canvas" width="300" height="320" style="background:#10151c;border-color:#4dabf7"></canvas>'
     + '<div style="text-align:center"><button class="gbtn" id="brkBtn" onclick="startBreakout()">▶ スタート</button></div>'
-    + '<div class="grow-btns"><button onclick="brkMove(-34)">◀</button><button onclick="brkMove(34)">▶</button></div>'
+    + '<div class="grow-btns"><button onpointerdown="brkMove(-34)">◀</button><button onpointerdown="brkMove(34)">▶</button></div>'
     + '<p class="sub" style="color:#93a3b5;text-align:center;margin-bottom:0">バーは指でなぞっても動きます</p>');
   const cv = $('brkCv');
   const setPaddle = e=>{ const r = cv.getBoundingClientRect(); const x = (e.clientX - r.left) * (300 / r.width); BRK.px = Math.max(0, Math.min(240, x - 30)); if(!BRK.running) brkDraw(); };
@@ -3398,8 +3405,8 @@ function renderMaze(){
     + gScore('mzScore')
     + '<div class="maze-wrap"><table class="maze" id="mzTable"></table></div>'
     + '<div style="text-align:center"><button class="gbtn" id="mzBtn" onclick="startMaze()">▶ スタート</button></div>'
-    + '<div class="gpad"><span class="sp"></span><button onclick="mazeMove(0,-1)">⬆</button><span class="sp"></span>'
-    + '<button onclick="mazeMove(-1,0)">⬅</button><button onclick="mazeMove(0,1)">⬇</button><button onclick="mazeMove(1,0)">➡</button></div>'
+    + '<div class="gpad"><span class="sp"></span><button onpointerdown="mazeMove(0,-1)">⬆</button><span class="sp"></span>'
+    + '<button onpointerdown="mazeMove(-1,0)">⬅</button><button onpointerdown="mazeMove(0,1)">⬇</button><button onpointerdown="mazeMove(1,0)">➡</button></div>'
     + '<p class="sub" style="color:#93a3b5;text-align:center;margin-bottom:0">ボタンか矢印キーで操作できます</p>');
   mzDraw(); mzScoreShow();
 }
@@ -3450,7 +3457,7 @@ function renderCatchGame(){
     + gScore('catScore')
     + '<canvas id="catCv" class="game-canvas" width="300" height="340" style="background:#0b2a4a;border-color:#4dabf7"></canvas>'
     + '<div style="text-align:center"><button class="gbtn" id="catBtn" onclick="startCatch()">▶ スタート</button></div>'
-    + '<div class="grow-btns"><button onclick="catMove(-28)">◀</button><button onclick="catMove(28)">▶</button></div>'
+    + '<div class="grow-btns"><button onpointerdown="catMove(-28)">◀</button><button onpointerdown="catMove(28)">▶</button></div>'
     + '<p class="sub" style="color:#93a3b5;text-align:center;margin-bottom:0">かごは指でなぞっても動きます</p>');
   const cv = $('catCv');
   const setBasket = e=>{ const r = cv.getBoundingClientRect(); const x = (e.clientX - r.left) * (300 / r.width); CAT.bx = Math.max(0, Math.min(244, x - 28)); if(!CAT.playing) catDraw(); };
