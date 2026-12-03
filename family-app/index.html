@@ -2996,7 +2996,7 @@ function diaryRowHtml(e){
   const open = !!diaryOpen[e.id];
   return '<div class="diary-row">'
     + '<div class="row" style="justify-content:space-between"><span><span class="diary-ini" style="background:' + diaryMemberColor(e.member_id) + ';width:24px;height:24px;font-size:.8rem">' + esc(noteInitial(e.member_name)) + '</span> <b>' + esc(e.member_name) + '</b></span>'
-    + '<button class="g" style="min-height:32px;padding:2px 8px;font-size:.75rem" onclick="delDiary(\'' + e.id + '\')">削除</button></div>'
+    + '<button class="g" style="min-height:32px;padding:2px 8px;font-size:.75rem" onclick="editDiary(\'' + e.id + '\')">✏️ 編集</button></div>'
     + '<div class="row" style="margin-top:4px"><span class="chip">' + esc(e.mood) + '</span><span class="chip">' + esc(e.weather) + '</span><span class="chip">' + esc(e.event_cat) + '</span></div>'
     + '<div class="diary-body' + (open ? ' open' : '') + '" onclick="diaryToggle(\'' + e.id + '\')">' + esc(e.body || '（本文なし）') + '</div>'
     + (open ? '<div class="sub" style="text-align:right">タップで閉じる △</div>' : '<div class="sub" style="text-align:right">タップで全体を表示 ▽</div>')
@@ -3004,7 +3004,7 @@ function diaryRowHtml(e){
 }
 function diaryCardHtml(e){
   return '<div class="card"><div class="row" style="justify-content:space-between"><b>' + esc(fmtDate(e.diary_date)) + '｜' + esc(e.member_name) + 'の日記</b>'
-    + '<button class="g" style="min-height:36px;padding:4px 10px" onclick="delDiary(\'' + e.id + '\')">削除</button></div>'
+    + '<button class="g" style="min-height:36px;padding:4px 10px" onclick="editDiary(\'' + e.id + '\')">✏️ 編集</button></div>'
     + '<div class="row" style="margin-top:6px"><span class="chip">' + esc(e.mood) + '</span><span class="chip">' + esc(e.weather) + '</span><span class="chip">' + esc(e.event_cat) + '</span></div>'
     + (e.body ? '<p style="white-space:pre-wrap;margin:8px 0 0">' + esc(e.body) + '</p>' : '')
     + '</div>';
@@ -3080,14 +3080,15 @@ function viewDiary(){
     h += '<div class="box"><b>🗂️ ' + (diaryMember ? esc(memberName(diaryMember)) : 'みんな') + 'の最近の日記</b>' + recent.map(diaryCardHtml).join('') + '</div>';
   }
   const f = diaryForm;
-  h += '<div class="box"><b>✏️ 日記を書く</b>'
+  h += '<div class="box" id="diaryFormBox"><b>' + (diaryEditId ? '✏️ 日記を編集' : '✏️ 日記を書く') + '</b>'
     + '<label>人</label><select id="dy_member">' + MEMBERS.map(m => '<option value="' + m.id + '"' + (m.id === f.member ? ' selected' : '') + '>' + esc(m.name) + '</option>').join('') + '</select>'
     + '<label>日付</label><input type="date" id="dy_date" value="' + f.date + '">'
     + '<label>きょうの気分</label><select id="dy_mood">' + DIARY_MOODS.map(v => '<option' + (v === f.mood ? ' selected' : '') + '>' + v + '</option>').join('') + '</select>'
     + '<label>天気</label><select id="dy_weather">' + DIARY_WEATHERS.map(v => '<option' + (v === f.weather ? ' selected' : '') + '>' + v + '</option>').join('') + '</select>'
     + '<label>いちばんの出来事</label><select id="dy_event">' + DIARY_EVENTS.map(v => '<option' + (v === f.event ? ' selected' : '') + '>' + v + '</option>').join('') + '</select>'
     + '<label>日記の内容</label><textarea id="dy_body" rows="4" placeholder="今日あったことを書いてね" oninput="diaryForm.body=this.value">' + esc(f.body) + '</textarea>'
-    + '<div class="row" style="margin-top:10px"><button onclick="saveDiary()" style="flex:1">📖 保存する</button></div></div>';
+    + '<div class="row" style="margin-top:10px"><button onclick="saveDiary()" style="flex:1">' + (diaryEditId ? '📖 更新する' : '📖 保存する') + '</button>'
+    + (diaryEditId ? '<button class="g" onclick="diaryCancelEdit()">キャンセル</button>' : '') + '</div></div>';
   return h;
 }
 function diaryAfterRender(){
@@ -3103,6 +3104,22 @@ function diaryAfterRender(){
     else diaryMoveDay(1);
   }, { passive:true });
 }
+let diaryEditId = null; // 編集中の日記 id（null は新規）
+function editDiary(id){
+  const e = DIARY.find(x => x.id === id);
+  if(!e) return;
+  diaryForm = { member: e.member_id, date: e.diary_date, mood: e.mood, weather: e.weather, event: e.event_cat, body: e.body || '' };
+  diaryEditId = id;
+  draw();
+  const box = $('diaryFormBox');
+  if(box) box.scrollIntoView({ behavior:'smooth', block:'start' });
+}
+function diaryCancelEdit(){
+  diaryEditId = null;
+  diaryInitForm();
+  diaryForm.body = '';
+  draw();
+}
 async function saveDiary(){
   diaryInitForm();
   const memberId = $('dy_member').value;
@@ -3111,18 +3128,18 @@ async function saveDiary(){
     diary_date: $('dy_date').value || dstr(new Date()), mood: $('dy_mood').value, weather: $('dy_weather').value,
     event_cat: $('dy_event').value, body: ($('dy_body').value || '').trim(), created_by: MNAME };
   if(!row.body && !confirm('内容が空ですが、このまま保存しますか？')) return;
-  const { error } = await sb.from('fam_diary').insert(row);
+  let error;
+  if(diaryEditId){
+    ({ error } = await sb.from('fam_diary').update({ member_id: row.member_id, member_name: row.member_name, diary_date: row.diary_date, mood: row.mood, weather: row.weather, event_cat: row.event_cat, body: row.body }).eq('id', diaryEditId).eq('household_id', HID));
+  } else {
+    ({ error } = await sb.from('fam_diary').insert(row));
+  }
   if(error){ console.error(error); toast('保存に失敗しました'); return; }
+  const wasEdit = !!diaryEditId;
+  diaryEditId = null;
   diaryForm.body = '';
-  diaryMember = memberId; diaryDate = row.diary_date;
-  toast('日記を保存しました 📖');
-  await loadDiary();
-}
-async function delDiary(id){
-  if(!confirm('この日記を削除しますか？')) return;
-  const { error } = await sb.from('fam_diary').delete().eq('id', id).eq('household_id', HID);
-  if(error){ console.error(error); toast('削除に失敗しました'); return; }
-  toast('削除しました');
+  diaryMember = memberId; diaryDate = row.diary_date; diaryMonth = row.diary_date.slice(0, 7);
+  toast(wasEdit ? '日記を更新しました 📖' : '日記を保存しました 📖');
   await loadDiary();
 }
 
