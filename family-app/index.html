@@ -99,6 +99,35 @@ details.more summary{font-weight:800;cursor:pointer;padding:8px 0}
 .tile-ico{font-size:2.6rem;line-height:1.25}
 .tile b{font-size:1.02rem}
 .tile .sub{font-size:.74rem;line-height:1.35}
+/* ゲーム（レトロ風ミニゲーム集） */
+.game-stage{background:#10151c;border:4px solid #2e3b4a;border-radius:14px;padding:12px;color:#e8edf2;margin-top:10px}
+.game-stage .gscore{font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:700;color:#ffd43b;font-size:1.05rem;letter-spacing:.03em;min-height:1.4em}
+.game-stage .gmsg{font-weight:800;font-size:1.1rem;text-align:center;min-height:1.5em;margin:6px 0;color:#e8edf2}
+.game-canvas{display:block;margin:8px auto;background:#0b3d2e;border:3px solid #2f9e44;border-radius:8px;max-width:100%;touch-action:none}
+.gbtn{font-family:inherit;font-weight:900;border:3px solid #2e3b4a;background:#ffd43b;color:#10151c;border-radius:12px;padding:12px 18px;font-size:1.05rem;cursor:pointer;min-height:52px}
+.gbtn:active{transform:translateY(2px)}
+.gpad{display:grid;grid-template-columns:repeat(3,64px);gap:8px;justify-content:center;margin-top:10px}
+.gpad button{height:56px;font-size:1.35rem;border-radius:12px;border:3px solid #2e3b4a;background:#232e3c;color:#e8edf2;cursor:pointer;font-family:inherit}
+.gpad button:active{background:#ffd43b;color:#10151c}
+.gpad .sp{visibility:hidden}
+.grow-btns{display:flex;gap:10px;justify-content:center;margin-top:10px;flex-wrap:wrap}
+.grow-btns button{min-width:76px;height:56px;font-size:1.2rem;border-radius:12px;border:3px solid #2e3b4a;background:#232e3c;color:#e8edf2;cursor:pointer;font-family:inherit;font-weight:900}
+.grow-btns button:active{background:#ffd43b;color:#10151c}
+.mole-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:320px;margin:8px auto}
+.mole-cell{height:84px;font-size:2.6rem;border-radius:14px;border:3px solid #2e3b4a;background:#8ce99a;cursor:pointer;font-family:inherit;padding:0}
+.mem-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-width:340px;margin:8px auto}
+.mem-card{height:72px;font-size:2rem;border-radius:12px;border:3px solid #2e3b4a;background:#1971c2;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;font-family:inherit;padding:0}
+.mem-card.open{background:#fff8ec}
+.mem-card.done{background:#d3f9d8;opacity:.6}
+.reflex-box{height:200px;border-radius:14px;border:3px solid #2e3b4a;display:flex;align-items:center;justify-content:center;font-size:1.45rem;font-weight:900;cursor:pointer;margin:8px auto;max-width:340px;text-align:center;padding:10px;background:#232e3c;color:#e8edf2;user-select:none;-webkit-user-select:none}
+.maze-wrap{display:flex;justify-content:center;margin:8px 0}
+table.maze{border-collapse:collapse}
+table.maze td{width:27px;height:27px;text-align:center;font-size:1.02rem;padding:0;line-height:1}
+table.maze td.wall{background:#343a40}
+table.maze td.path{background:#fff8ec}
+.color-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;max-width:320px;margin:8px auto}
+.color-btn{height:72px;border-radius:14px;border:3px solid #2e3b4a;cursor:pointer;font-size:1.15rem;font-weight:900;color:#fff;font-family:inherit;text-shadow:0 1px 3px rgba(0,0,0,.45)}
+.game-stage input[type="number"]{background:#232e3c;color:#e8edf2;border:3px solid #2e3b4a;border-radius:12px;padding:12px;font-size:1.2rem;width:130px;text-align:center;font-family:inherit}
 /* ダンス練習ノート（子ども向け・カラフル） */
 table.dcal{width:100%;border-collapse:collapse;background:#fff;margin-top:8px}
 table.dcal th,table.dcal td{border:1px solid var(--line);text-align:center;padding:5px 1px;font-size:.85rem;width:14.28%;vertical-align:top}
@@ -236,7 +265,7 @@ const TABS = [
 const MORE_TILES = [
   ['brush','🪥','歯磨き記録','カメラガイド付き・朝と夜の記録'],
   ['migraine','🌦️','偏頭痛チェック','気圧と体調でリスク判定'],
-  ['english','🎮','英語クエスト','ゲームで楽しく英語を学ぼう'],
+  ['games','🕹️','ゲーム','英語クエストとレトロなミニゲーム10本'],
   ['receipts','🧾','レシート','写真で撮ると自動で記録'],
   ['items','🔍','さがす','物の置き場所を家族で共有'],
   ['moods','🌤️','気分天気','今日の気分を天気で共有'],
@@ -434,7 +463,7 @@ function renderTabs(){
     '<button class="'+(active===k?'on':'')+'" onclick="goTab(\''+k+'\')"><span class="ni">'+e+'</span>'+l+'</button>'
   ).join('');
 }
-function goTab(k){ stopBrushSession(false); tab=k; moodSel={}; renderTabs(); draw(); window.scrollTo(0,0); }
+function goTab(k){ stopBrushSession(false); stopAllGames(); if(k!=='games') gameSel=null; tab=k; moodSel={}; renderTabs(); draw(); window.scrollTo(0,0); }
 function draw(){
   const root=$('viewRoot');
   if(tab==='board') root.innerHTML = viewBoard();
@@ -445,6 +474,7 @@ function draw(){
   else if(tab==='brush') root.innerHTML = viewBrush();
   else if(tab==='migraine'){ root.innerHTML = viewMigraine(); ensureMigraineWeather(); }
   else if(tab==='english') root.innerHTML = viewEnglish();
+  else if(tab==='games'){ root.innerHTML = viewGames(); gamesAfterRender(); }
   else if(tab==='invisalign'){ root.innerHTML = viewInvisalign(); invAfterRender(); }
   else if(tab==='cook') root.innerHTML = viewCook();
   else if(tab==='receipts'){ root.innerHTML = viewReceipts(); rcpAfterRender(); }
@@ -2889,6 +2919,593 @@ async function delNote(id){
   if(error){ console.error(error); toast('削除に失敗しました'); return; }
   toast('削除しました');
   await loadNotes();
+}
+
+// ============================================================
+// 8) ゲーム（英語クエスト＋レトロ風ミニゲーム10本）
+// スコアは端末内（localStorage）にだけ保存する。外部通信なし。
+// 画面遷移のたびに stopAllGames() でタイマーを止める。
+// ============================================================
+const GAMES = [
+  ['english','🎮','英語クエスト','ゲームで楽しく英語を学ぼう'],
+  ['snake','🐍','へびゲーム','りんごを食べて ながくなろう'],
+  ['breakout','🧱','ブロック崩し','ボールを はね返してブロックを消そう'],
+  ['mole','🔨','もぐらたたき','もぐらが出たら すばやくタップ'],
+  ['memory','🃏','神経衰弱','同じ絵のカードを そろえよう'],
+  ['janken','✊','じゃんけん連勝バトル','コンピュータに何連勝できるかな'],
+  ['number','🔢','数字あて','1〜100の数字を 当てよう'],
+  ['reflex','⚡','反射神経テスト','緑になったら すぐタップ'],
+  ['color','🎨','色あわせスピードタップ','言われた色を すばやくタップ'],
+  ['maze','🌀','迷路ゲーム','うさぎを ゴールまで連れていこう'],
+  ['catch','🧺','落ちものキャッチ','フルーツをキャッチ、爆弾は避けて'],
+];
+let gameSel = null;
+let GT = { iv:[], to:[], raf:0 };
+function gIv(fn, ms){ const id = setInterval(fn, ms); GT.iv.push(id); return id; }
+function gTo(fn, ms){ const id = setTimeout(fn, ms); GT.to.push(id); return id; }
+function stopAllGames(){
+  GT.iv.forEach(id=>clearInterval(id));
+  GT.to.forEach(id=>clearTimeout(id));
+  if(GT.raf) cancelAnimationFrame(GT.raf);
+  GT = { iv:[], to:[], raf:0 };
+}
+function gBest(k){ try{ const v = localStorage.getItem('famgame_best_'+k); return (v===null||v==='') ? null : Number(v); }catch(e){ return null; } }
+function gSetBest(k, v, lowerBetter){
+  const b = gBest(k);
+  if(b===null || (lowerBetter ? v<b : v>b)){ try{ localStorage.setItem('famgame_best_'+k, String(v)); }catch(e){} return v; }
+  return b;
+}
+function openGame(k){ stopAllGames(); gameSel = k; draw(); window.scrollTo(0,0); }
+function backToGames(){ stopAllGames(); gameSel = null; draw(); window.scrollTo(0,0); }
+function viewGames(){
+  let h = '<h2 style="margin:10px 0 2px">🕹️ ゲーム</h2><p class="sub">遊びたいゲームを選んでね。スコアはこのスマホに保存されます。</p>';
+  if(!gameSel){
+    h += '<div class="grid2">' + GAMES.map(([k,e,t,d])=>{
+      const b = k==='english' ? null : gBest(k);
+      const bs = (b===null) ? '' : '<span class="sub" style="color:var(--warn);font-weight:800">★ベスト ' + b + '</span>';
+      return '<div class="tile" onclick="openGame(\''+k+'\')"><span class="tile-ico">'+e+'</span><b>'+t+'</b><span class="sub">'+d+'</span>'+bs+'</div>';
+    }).join('') + '</div>';
+    return h;
+  }
+  h += '<div class="row"><button class="g" onclick="backToGames()">← ゲーム一覧へもどる</button></div>';
+  if(gameSel==='english'){ h += viewEnglish(); return h; }
+  const g = GAMES.find(x=>x[0]===gameSel);
+  h += '<h3 style="margin:12px 0 2px">' + g[2] + ' ' + g[1] + '</h3><div id="gameArea"></div>';
+  return h;
+}
+function gamesAfterRender(){
+  if(tab!=='games' || !gameSel || gameSel==='english') return;
+  const fn = { snake:renderSnake, breakout:renderBreakout, mole:renderMole, memory:renderMemory, janken:renderJanken,
+    number:renderNumber, reflex:renderReflex, color:renderColor, maze:renderMaze, catch:renderCatchGame }[gameSel];
+  if(fn) fn();
+}
+function gStage(inner){ return '<div class="game-stage">' + inner + '</div>'; }
+function gMsg(id, text){ return '<div class="gmsg" id="'+id+'">' + text + '</div>'; }
+function gScore(id){ return '<div class="gscore" id="'+id+'"></div>'; }
+function gShuffle(a){ for(let i=a.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); const t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
+document.addEventListener('keydown', e=>{
+  if(tab!=='games' || !gameSel) return;
+  const m = { ArrowUp:[0,-1], ArrowDown:[0,1], ArrowLeft:[-1,0], ArrowRight:[1,0] }[e.key];
+  if(gameSel==='snake' && m){ snkDir(m[0], m[1]); e.preventDefault(); }
+  else if(gameSel==='maze' && m){ mazeMove(m[0], m[1]); e.preventDefault(); }
+  else if(gameSel==='breakout'){ if(e.key==='ArrowLeft'){ brkMove(-34); e.preventDefault(); } if(e.key==='ArrowRight'){ brkMove(34); e.preventDefault(); } }
+  else if(gameSel==='catch'){ if(e.key==='ArrowLeft'){ catMove(-28); e.preventDefault(); } if(e.key==='ArrowRight'){ catMove(28); e.preventDefault(); } }
+});
+
+// ---------- ① へびゲーム ----------
+let SNK = null;
+function renderSnake(){
+  SNK = { body:[[7,7],[6,7],[5,7]], dir:[1,0], next:[1,0], apple:[11,7], score:0, alive:false };
+  $('gameArea').innerHTML = gStage(
+    gMsg('snkMsg', 'りんごを食べて長くなろう！')
+    + gScore('snkScore')
+    + '<canvas id="snkCv" class="game-canvas" width="300" height="300"></canvas>'
+    + '<div style="text-align:center"><button class="gbtn" id="snkBtn" onclick="startSnake()">▶ スタート</button></div>'
+    + '<div class="gpad"><span class="sp"></span><button onclick="snkDir(0,-1)">⬆</button><span class="sp"></span>'
+    + '<button onclick="snkDir(-1,0)">⬅</button><button onclick="snkDir(0,1)">⬇</button><button onclick="snkDir(1,0)">➡</button></div>'
+    + '<p class="sub" style="color:#93a3b5;text-align:center;margin-bottom:0">ボタンか矢印キーで操作できます</p>');
+  snkDraw(); snkScoreShow();
+}
+function snkScoreShow(){ const b = gBest('snake'); $('snkScore').textContent = 'スコア ' + SNK.score + (b!==null ? '　★ベスト ' + b : ''); }
+function snkDraw(){
+  const cv = $('snkCv'); if(!cv) return; const ctx = cv.getContext('2d'); if(!ctx) return;
+  ctx.fillStyle = '#0b3d2e'; ctx.fillRect(0,0,300,300);
+  ctx.font = '17px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('🍎', SNK.apple[0]*20+10, SNK.apple[1]*20+11);
+  SNK.body.forEach((s,i)=>{ ctx.fillStyle = i===0 ? '#a9e34b' : '#69db7c'; ctx.fillRect(s[0]*20+2, s[1]*20+2, 16, 16); });
+}
+function snkDir(x, y){ if(!SNK) return; if(SNK.dir[0] === -x && SNK.dir[1] === -y) return; SNK.next = [x, y]; }
+function startSnake(){
+  stopAllGames();
+  SNK = { body:[[7,7],[6,7],[5,7]], dir:[1,0], next:[1,0], apple:[11,7], score:0, alive:true };
+  $('snkBtn').textContent = '🔁 もう一回';
+  $('snkMsg').textContent = 'がんばれー！';
+  snkDraw(); snkScoreShow();
+  gIv(snkStep, 160);
+}
+function snkStep(){
+  if(!SNK || !SNK.alive) return;
+  SNK.dir = SNK.next;
+  const head = [SNK.body[0][0] + SNK.dir[0], SNK.body[0][1] + SNK.dir[1]];
+  const hitWall = head[0] < 0 || head[0] > 14 || head[1] < 0 || head[1] > 14;
+  const hitSelf = SNK.body.some(s=>s[0]===head[0] && s[1]===head[1]);
+  if(hitWall || hitSelf){
+    SNK.alive = false; stopAllGames();
+    const b = gSetBest('snake', SNK.score, false);
+    $('snkMsg').textContent = '💥 ゲームオーバー！ スコア ' + SNK.score + '（ベスト ' + b + '）';
+    snkScoreShow(); return;
+  }
+  SNK.body.unshift(head);
+  if(head[0]===SNK.apple[0] && head[1]===SNK.apple[1]){
+    SNK.score++;
+    do { SNK.apple = [Math.floor(Math.random()*15), Math.floor(Math.random()*15)]; }
+    while(SNK.body.some(s=>s[0]===SNK.apple[0] && s[1]===SNK.apple[1]));
+  } else SNK.body.pop();
+  snkDraw(); snkScoreShow();
+}
+
+// ---------- ② ブロック崩し ----------
+let BRK = null;
+function renderBreakout(){
+  BRK = { px:120, ball:{x:150,y:270,vx:2.4,vy:-3}, blocks:[], score:0, lives:3, running:false };
+  for(let r=0;r<4;r++) for(let c=0;c<5;c++) BRK.blocks.push({x:8+c*58, y:36+r*20, w:52, h:14, on:true, col:['#ff6b6b','#ffd43b','#69db7c','#4dabf7'][r]});
+  $('gameArea').innerHTML = gStage(
+    gMsg('brkMsg', 'ボールを落とさないように打ち返そう！')
+    + gScore('brkScore')
+    + '<canvas id="brkCv" class="game-canvas" width="300" height="320" style="background:#10151c;border-color:#4dabf7"></canvas>'
+    + '<div style="text-align:center"><button class="gbtn" id="brkBtn" onclick="startBreakout()">▶ スタート</button></div>'
+    + '<div class="grow-btns"><button onclick="brkMove(-34)">◀</button><button onclick="brkMove(34)">▶</button></div>'
+    + '<p class="sub" style="color:#93a3b5;text-align:center;margin-bottom:0">バーは指でなぞっても動きます</p>');
+  const cv = $('brkCv');
+  const setPaddle = e=>{ const r = cv.getBoundingClientRect(); const x = (e.clientX - r.left) * (300 / r.width); BRK.px = Math.max(0, Math.min(240, x - 30)); if(!BRK.running) brkDraw(); };
+  cv.addEventListener('pointermove', setPaddle);
+  cv.addEventListener('pointerdown', setPaddle);
+  brkDraw(); brkScoreShow();
+}
+function brkScoreShow(){ const b = gBest('breakout'); $('brkScore').textContent = 'スコア ' + BRK.score + '　❤️×' + BRK.lives + (b!==null ? '　★ベスト ' + b : ''); }
+function brkMove(d){ if(!BRK) return; BRK.px = Math.max(0, Math.min(240, BRK.px + d)); if(!BRK.running) brkDraw(); }
+function brkDraw(){
+  const cv = $('brkCv'); if(!cv) return; const ctx = cv.getContext('2d'); if(!ctx) return;
+  ctx.fillStyle = '#10151c'; ctx.fillRect(0,0,300,320);
+  BRK.blocks.forEach(b=>{ if(b.on){ ctx.fillStyle = b.col; ctx.fillRect(b.x, b.y, b.w, b.h); } });
+  ctx.fillStyle = '#ffd43b'; ctx.fillRect(BRK.px, 300, 60, 10);
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(BRK.ball.x, BRK.ball.y, 6, 0, Math.PI*2); ctx.fill();
+}
+function startBreakout(){
+  stopAllGames();
+  renderBreakout();
+  BRK.running = true;
+  $('brkBtn').textContent = '🔁 もう一回';
+  $('brkMsg').textContent = 'スタート！';
+  gIv(brkStep, 16);
+}
+function brkStep(){
+  if(!BRK || !BRK.running) return;
+  const b = BRK.ball;
+  b.x += b.vx; b.y += b.vy;
+  if(b.x < 6 || b.x > 294) b.vx = -b.vx;
+  if(b.y < 6) b.vy = -b.vy;
+  if(b.vy > 0 && b.y > 292 && b.y < 306 && b.x > BRK.px - 6 && b.x < BRK.px + 66){ b.vy = -Math.abs(b.vy); b.vx = (b.x - (BRK.px + 30)) / 9; }
+  for(const bl of BRK.blocks){
+    if(bl.on && b.x > bl.x - 5 && b.x < bl.x + bl.w + 5 && b.y > bl.y - 5 && b.y < bl.y + bl.h + 5){
+      bl.on = false; BRK.score += 10; b.vy = -b.vy; break;
+    }
+  }
+  if(BRK.blocks.every(x=>!x.on)){
+    BRK.running = false; stopAllGames();
+    const bb = gSetBest('breakout', BRK.score, false);
+    $('brkMsg').textContent = '🎉 ぜんぶ消した！ スコア ' + BRK.score + '（ベスト ' + bb + '）';
+    brkDraw(); brkScoreShow(); return;
+  }
+  if(b.y > 322){
+    BRK.lives--;
+    if(BRK.lives <= 0){
+      BRK.running = false; stopAllGames();
+      const bb = gSetBest('breakout', BRK.score, false);
+      $('brkMsg').textContent = '💥 ゲームオーバー！ スコア ' + BRK.score + '（ベスト ' + bb + '）';
+      brkDraw(); brkScoreShow(); return;
+    }
+    BRK.ball = { x: BRK.px + 30, y: 270, vx: 2.4, vy: -3 };
+    $('brkMsg').textContent = 'おっと！ のこり ❤️×' + BRK.lives;
+  }
+  brkDraw(); brkScoreShow();
+}
+
+// ---------- ③ もぐらたたき ----------
+let MOL = null;
+function renderMole(){
+  MOL = { score:0, left:30, cur:-1, playing:false };
+  let cells = '';
+  for(let i=0;i<9;i++) cells += '<button class="mole-cell" id="mole'+i+'" onclick="moleTap('+i+')">🕳️</button>';
+  $('gameArea').innerHTML = gStage(
+    gMsg('molMsg', '30秒で何匹たたけるかな？')
+    + gScore('molScore')
+    + '<div class="mole-grid">' + cells + '</div>'
+    + '<div style="text-align:center"><button class="gbtn" id="molBtn" onclick="startMole()">▶ スタート</button></div>');
+  molScoreShow();
+}
+function molScoreShow(){ const b = gBest('mole'); $('molScore').textContent = 'スコア ' + MOL.score + '　⏱ のこり ' + MOL.left + '秒' + (b!==null ? '　★ベスト ' + b : ''); }
+function startMole(){
+  stopAllGames();
+  MOL = { score:0, left:30, cur:-1, playing:true };
+  $('molBtn').textContent = '🔁 もう一回';
+  $('molMsg').textContent = 'もぐらをタップしてね！';
+  molScoreShow();
+  gIv(()=>{ if(!MOL.playing) return; MOL.left--; molScoreShow(); if(MOL.left<=0) moleEnd(); }, 1000);
+  gIv(moleSpawn, 720);
+  moleSpawn();
+}
+function moleSpawn(){
+  if(!MOL || !MOL.playing) return;
+  if(MOL.cur >= 0) $('mole'+MOL.cur).textContent = '🕳️';
+  MOL.cur = Math.floor(Math.random()*9);
+  $('mole'+MOL.cur).textContent = '🐹';
+}
+function moleTap(i){
+  if(!MOL || !MOL.playing) return;
+  if(i === MOL.cur){ MOL.score++; $('mole'+i).textContent = '💥'; MOL.cur = -1; molScoreShow(); gTo(moleSpawn, 120); }
+}
+function moleEnd(){
+  MOL.playing = false; stopAllGames();
+  if(MOL.cur >= 0) $('mole'+MOL.cur).textContent = '🕳️';
+  const b = gSetBest('mole', MOL.score, false);
+  $('molMsg').textContent = '⏰ 終了！ スコア ' + MOL.score + '（ベスト ' + b + '）';
+  molScoreShow();
+}
+
+// ---------- ④ 神経衰弱 ----------
+let MEM = null;
+const MEM_EMOJI = ['🍎','🍌','🍇','🍓','🍑','🍒','🍉','🍍'];
+function renderMemory(){
+  MEM = { deck: gShuffle([...MEM_EMOJI, ...MEM_EMOJI]), open:[], matched:0, moves:0, lock:false, playing:false };
+  let cards = '';
+  for(let i=0;i<16;i++) cards += '<button class="mem-card" id="mem'+i+'" onclick="memFlip('+i+')">？</button>';
+  $('gameArea').innerHTML = gStage(
+    gMsg('memMsg', 'スタートを押してカードをめくろう')
+    + gScore('memScore')
+    + '<div class="mem-grid">' + cards + '</div>'
+    + '<div style="text-align:center"><button class="gbtn" id="memBtn" onclick="startMemory()">▶ スタート</button></div>');
+  memScoreShow();
+}
+function memScoreShow(){ const b = gBest('memory'); $('memScore').textContent = 'そろった組 ' + MEM.matched + '/8　めくった回数 ' + MEM.moves + (b!==null ? '　★ベスト ' + b + '回' : ''); }
+function startMemory(){
+  stopAllGames();
+  renderMemory();
+  MEM.playing = true;
+  $('memBtn').textContent = '🔁 もう一回';
+  $('memMsg').textContent = '同じ絵を2枚そろえてね';
+  memScoreShow();
+}
+function memFlip(i){
+  if(!MEM || !MEM.playing || MEM.lock) return;
+  const el = $('mem'+i);
+  if(el.classList.contains('open') || el.classList.contains('done')) return;
+  el.classList.add('open'); el.textContent = MEM.deck[i];
+  MEM.open.push(i);
+  if(MEM.open.length < 2) return;
+  MEM.moves++;
+  const [a, b] = MEM.open;
+  if(MEM.deck[a] === MEM.deck[b]){
+    $('mem'+a).classList.add('done'); $('mem'+b).classList.add('done');
+    MEM.open = []; MEM.matched++;
+    if(MEM.matched === 8){
+      MEM.playing = false;
+      const bb = gSetBest('memory', MEM.moves, true);
+      $('memMsg').textContent = '🎉 コンプリート！ ' + MEM.moves + '回でそろえたよ（ベスト ' + bb + '回）';
+    }
+  } else {
+    MEM.lock = true;
+    gTo(()=>{ const ea = $('mem'+a), eb = $('mem'+b); if(ea){ ea.classList.remove('open'); ea.textContent = '？'; } if(eb){ eb.classList.remove('open'); eb.textContent = '？'; } MEM.open = []; MEM.lock = false; }, 750);
+  }
+  memScoreShow();
+}
+
+// ---------- ⑤ じゃんけん連勝バトル ----------
+let JK = null;
+const JK_HANDS = [['✊','グー'],['✌️','チョキ'],['✋','パー']];
+function renderJanken(){
+  JK = { streak:0, playing:false, over:false };
+  $('gameArea').innerHTML = gStage(
+    gMsg('jkMsg', 'コンピュータと じゃんけん勝負！')
+    + gScore('jkScore')
+    + '<div style="text-align:center;font-size:4.2rem;min-height:92px" id="jkCpu">❓</div>'
+    + '<div class="gmsg" id="jkResult" style="min-height:1.5em"></div>'
+    + '<div class="grow-btns">'
+    + JK_HANDS.map((h,i)=>'<button onclick="jkPlay('+i+')">' + h[0] + '<br><span style="font-size:.75rem">' + h[1] + '</span></button>').join('')
+    + '</div>'
+    + '<div style="text-align:center;margin-top:12px"><button class="gbtn" id="jkBtn" onclick="startJanken()">▶ スタート</button></div>');
+  jkScoreShow();
+}
+function jkScoreShow(){ const b = gBest('janken'); $('jkScore').textContent = '🔥 連勝 ' + JK.streak + (b!==null ? '　★ベスト ' + b + '連勝' : ''); }
+function startJanken(){
+  stopAllGames();
+  JK = { streak:0, playing:true, over:false };
+  $('jkBtn').textContent = '🔁 もう一回';
+  $('jkCpu').textContent = '❓';
+  $('jkResult').textContent = '';
+  $('jkMsg').textContent = '手を選んでね。あいこは ノーカウント！';
+  jkScoreShow();
+}
+function jkPlay(i){
+  if(!JK || !JK.playing || JK.over) return;
+  const cpu = Math.floor(Math.random()*3);
+  $('jkCpu').textContent = JK_HANDS[cpu][0];
+  // i が勝つ条件: グー(0)>チョキ(1), チョキ(1)>パー(2), パー(2)>グー(0)
+  const win = (i - cpu + 3) % 3 === 2;
+  if(i === cpu){ $('jkResult').textContent = 'あいこ！ もう一回選んでね'; }
+  else if(win){ JK.streak++; $('jkResult').textContent = '🎉 勝ち！ ' + JK.streak + '連勝'; }
+  else {
+    JK.over = true;
+    const b = gSetBest('janken', JK.streak, false);
+    $('jkResult').textContent = '💥 負けちゃった…';
+    $('jkMsg').textContent = '記録 ' + JK.streak + '連勝（ベスト ' + b + '連勝）';
+  }
+  jkScoreShow();
+}
+
+// ---------- ⑥ 数字あて ----------
+let NUM = null;
+function renderNumber(){
+  NUM = { secret:0, tries:0, playing:false };
+  $('gameArea').innerHTML = gStage(
+    gMsg('numMsg', '1〜100の数字を当てよう！')
+    + gScore('numScore')
+    + '<div style="text-align:center;margin:10px 0"><input type="number" id="numIn" min="1" max="100" placeholder="？"> '
+    + '<button class="gbtn" onclick="numGuess()">あてる</button></div>'
+    + '<div class="gmsg" id="numHint"></div>'
+    + '<div style="text-align:center"><button class="gbtn" id="numBtn" onclick="startNumber()">▶ スタート</button></div>');
+  numScoreShow();
+}
+function numScoreShow(){ const b = gBest('number'); $('numScore').textContent = '回数 ' + NUM.tries + (b!==null ? '　★ベスト ' + b + '回' : ''); }
+function startNumber(){
+  stopAllGames();
+  NUM = { secret: 1 + Math.floor(Math.random()*100), tries:0, playing:true };
+  $('numBtn').textContent = '🔁 もう一回';
+  $('numMsg').textContent = '数字を入れて「あてる」を押してね';
+  $('numHint').textContent = '';
+  $('numIn').value = '';
+  numScoreShow();
+}
+function numGuess(){
+  if(!NUM || !NUM.playing) return;
+  const v = Number($('numIn').value);
+  if(!v || v < 1 || v > 100){ $('numHint').textContent = '1〜100の数字を入れてね'; return; }
+  NUM.tries++;
+  if(v === NUM.secret){
+    NUM.playing = false;
+    const b = gSetBest('number', NUM.tries, true);
+    $('numHint').textContent = '🎉 あたり！ こたえは ' + NUM.secret;
+    $('numMsg').textContent = NUM.tries + '回で当てたよ（ベスト ' + b + '回）';
+  } else {
+    $('numHint').textContent = v < NUM.secret ? '⬆ もっと大きいよ（今は ' + v + '）' : '⬇ もっと小さいよ（今は ' + v + '）';
+  }
+  numScoreShow();
+}
+
+// ---------- ⑦ 反射神経テスト ----------
+let RFX = null;
+function renderReflex(){
+  RFX = { state:'idle', t0:0 };
+  $('gameArea').innerHTML = gStage(
+    gMsg('rfxMsg', 'スタートを押して、緑になったらすぐタップ！')
+    + gScore('rfxScore')
+    + '<div class="reflex-box" id="rfxBox" onclick="rfxTap()">ここをタップ</div>'
+    + '<div style="text-align:center"><button class="gbtn" id="rfxBtn" onclick="startReflex()">▶ スタート</button></div>');
+  rfxScoreShow(null);
+}
+function rfxScoreShow(last){ const b = gBest('reflex'); $('rfxScore').textContent = (last!==null && last!==undefined ? '記録 ' + last + ' ms　' : '') + (b!==null ? '★ベスト ' + b + ' ms' : ''); }
+function startReflex(){
+  stopAllGames();
+  RFX = { state:'wait', t0:0 };
+  $('rfxBtn').textContent = '🔁 もう一回';
+  const box = $('rfxBox');
+  box.style.background = '#e03131'; box.style.color = '#fff'; box.textContent = 'まってね…';
+  $('rfxMsg').textContent = '緑になったらタップ！ 早く押しすぎるとダメだよ';
+  gTo(()=>{
+    if(!RFX || RFX.state !== 'wait') return;
+    RFX.state = 'go'; RFX.t0 = performance.now();
+    box.style.background = '#2f9e44'; box.textContent = 'タップ！！';
+  }, 1500 + Math.random()*3000);
+}
+function rfxTap(){
+  if(!RFX) return;
+  const box = $('rfxBox');
+  if(RFX.state === 'wait'){
+    stopAllGames(); RFX.state = 'idle';
+    box.style.background = '#232e3c'; box.style.color = '#e8edf2'; box.textContent = 'ここをタップ';
+    $('rfxMsg').textContent = '💦 フライング！ 緑になるまで待ってね';
+  } else if(RFX.state === 'go'){
+    const ms = Math.round(performance.now() - RFX.t0);
+    RFX.state = 'done';
+    const b = gSetBest('reflex', ms, true);
+    box.style.background = '#1971c2'; box.textContent = ms + ' ms';
+    $('rfxMsg').textContent = ms < 300 ? '⚡ すごい！ はやい！' : (ms < 500 ? '👍 なかなかはやい！' : '🐢 もう少しがんばろう');
+    rfxScoreShow(ms);
+    if(b === ms) $('rfxMsg').textContent += '（新記録！）';
+  }
+}
+
+// ---------- ⑧ 色あわせスピードタップ ----------
+let COL = null;
+const COL_COLORS = [['あか','#e03131'],['あお','#1971c2'],['きいろ','#f5a400'],['みどり','#2f9e44'],['むらさき','#7048e8'],['ピンク','#e64980']];
+function renderColor(){
+  COL = { round:0, score:0, target:-1, playing:false, t0:0 };
+  $('gameArea').innerHTML = gStage(
+    gMsg('colMsg', '言われた色のボタンを すばやくタップ！（10問）')
+    + gScore('colScore')
+    + '<div class="gmsg" id="colQ" style="font-size:1.35rem"></div>'
+    + '<div class="color-grid" id="colGrid"></div>'
+    + '<div style="text-align:center"><button class="gbtn" id="colBtn" onclick="startColor()">▶ スタート</button></div>');
+  colScoreShow();
+}
+function colScoreShow(){ const b = gBest('color'); $('colScore').textContent = 'スコア ' + COL.score + '　問題 ' + Math.min(COL.round, 10) + '/10' + (b!==null ? '　★ベスト ' + b : ''); }
+function startColor(){
+  stopAllGames();
+  COL = { round:0, score:0, target:-1, playing:true, t0:0 };
+  $('colBtn').textContent = '🔁 もう一回';
+  $('colMsg').textContent = '10問チャレンジ中！';
+  colNext();
+}
+function colNext(){
+  COL.round++;
+  COL.t0 = performance.now();
+  COL.target = Math.floor(Math.random()*COL_COLORS.length);
+  const others = gShuffle(COL_COLORS.map((c,i)=>i).filter(i=>i!==COL.target)).slice(0,3);
+  const opts = gShuffle([COL.target, ...others]);
+  $('colQ').innerHTML = '『<span style="color:#ffd43b">' + COL_COLORS[COL.target][0] + '</span>』をタップ！';
+  $('colGrid').innerHTML = opts.map(i=>'<button class="color-btn" style="background:'+COL_COLORS[i][1]+'" onclick="colTap('+i+')">' + COL_COLORS[i][0] + '</button>').join('');
+  colScoreShow();
+}
+function colTap(i){
+  if(!COL || !COL.playing) return;
+  if(i === COL.target){
+    const sec = (performance.now() - COL.t0) / 1000;
+    COL.score += 10 + (sec < 1 ? 5 : (sec < 2 ? 2 : 0));
+  } else {
+    COL.score = Math.max(0, COL.score - 3);
+    $('colMsg').textContent = '💦 ちがう色だよ。『' + COL_COLORS[COL.target][0] + '』をタップしてね';
+    colScoreShow(); return;
+  }
+  if(COL.round >= 10){
+    COL.playing = false;
+    const b = gSetBest('color', COL.score, false);
+    $('colQ').textContent = '🎉 終了！';
+    $('colGrid').innerHTML = '';
+    $('colMsg').textContent = 'スコア ' + COL.score + '（ベスト ' + b + '）おつかれさま！';
+  } else colNext();
+  colScoreShow();
+}
+
+// ---------- ⑨ 迷路ゲーム ----------
+const MAZE = [
+  '###########',
+  '#S....#...#',
+  '#.##..#.#.#',
+  '#..#....#.#',
+  '##.#.####.#',
+  '#....#....#',
+  '#.####.##.#',
+  '#.#.....#.#',
+  '#.#.#####.#',
+  '#...#...#G#',
+  '###########',
+];
+let MZ = null;
+function renderMaze(){
+  MZ = { x:1, y:1, steps:0, done:false };
+  $('gameArea').innerHTML = gStage(
+    gMsg('mzMsg', 'うさぎを ニンジンまで連れていこう！')
+    + gScore('mzScore')
+    + '<div class="maze-wrap"><table class="maze" id="mzTable"></table></div>'
+    + '<div style="text-align:center"><button class="gbtn" id="mzBtn" onclick="startMaze()">▶ スタート</button></div>'
+    + '<div class="gpad"><span class="sp"></span><button onclick="mazeMove(0,-1)">⬆</button><span class="sp"></span>'
+    + '<button onclick="mazeMove(-1,0)">⬅</button><button onclick="mazeMove(0,1)">⬇</button><button onclick="mazeMove(1,0)">➡</button></div>'
+    + '<p class="sub" style="color:#93a3b5;text-align:center;margin-bottom:0">ボタンか矢印キーで操作できます</p>');
+  mzDraw(); mzScoreShow();
+}
+function mzScoreShow(){ const b = gBest('maze'); $('mzScore').textContent = '歩数 ' + MZ.steps + (b!==null ? '　★ベスト ' + b + '歩' : ''); }
+function mzDraw(){
+  const t = $('mzTable'); if(!t) return;
+  let h = '';
+  for(let y=0; y<MAZE.length; y++){
+    h += '<tr>';
+    for(let x=0; x<MAZE[y].length; x++){
+      const c = MAZE[y][x];
+      let s = '';
+      if(MZ.x===x && MZ.y===y) s = '🐰';
+      else if(c==='G') s = '🥕';
+      h += '<td class="' + (c==='#' ? 'wall' : 'path') + '">' + s + '</td>';
+    }
+    h += '</tr>';
+  }
+  t.innerHTML = h;
+}
+function startMaze(){
+  stopAllGames();
+  MZ = { x:1, y:1, steps:0, done:false };
+  $('mzBtn').textContent = '🔁 もう一回';
+  $('mzMsg').textContent = 'がんばれー！';
+  mzDraw(); mzScoreShow();
+}
+function mazeMove(dx, dy){
+  if(!MZ || MZ.done) return;
+  const nx = MZ.x + dx, ny = MZ.y + dy;
+  if(MAZE[ny][nx] === '#') return;
+  MZ.x = nx; MZ.y = ny; MZ.steps++;
+  if(MAZE[ny][nx] === 'G'){
+    MZ.done = true;
+    const b = gSetBest('maze', MZ.steps, true);
+    $('mzMsg').textContent = '🎉 ゴール！ ' + MZ.steps + '歩で着いたよ（ベスト ' + b + '歩）';
+  }
+  mzDraw(); mzScoreShow();
+}
+
+// ---------- ⑩ 落ちものキャッチ ----------
+let CAT = null;
+const CAT_FRUITS = ['🍎','🍊','🍌','🍇','🍑','🍓'];
+function renderCatchGame(){
+  CAT = { bx:122, items:[], score:0, lives:3, playing:false, tick:0 };
+  $('gameArea').innerHTML = gStage(
+    gMsg('catMsg', 'フルーツをキャッチ！ 爆弾はよけてね')
+    + gScore('catScore')
+    + '<canvas id="catCv" class="game-canvas" width="300" height="340" style="background:#0b2a4a;border-color:#4dabf7"></canvas>'
+    + '<div style="text-align:center"><button class="gbtn" id="catBtn" onclick="startCatch()">▶ スタート</button></div>'
+    + '<div class="grow-btns"><button onclick="catMove(-28)">◀</button><button onclick="catMove(28)">▶</button></div>'
+    + '<p class="sub" style="color:#93a3b5;text-align:center;margin-bottom:0">かごは指でなぞっても動きます</p>');
+  const cv = $('catCv');
+  const setBasket = e=>{ const r = cv.getBoundingClientRect(); const x = (e.clientX - r.left) * (300 / r.width); CAT.bx = Math.max(0, Math.min(244, x - 28)); if(!CAT.playing) catDraw(); };
+  cv.addEventListener('pointermove', setBasket);
+  cv.addEventListener('pointerdown', setBasket);
+  catDraw(); catScoreShow();
+}
+function catScoreShow(){ const b = gBest('catch'); $('catScore').textContent = 'スコア ' + CAT.score + '　❤️×' + CAT.lives + (b!==null ? '　★ベスト ' + b : ''); }
+function catMove(d){ if(!CAT) return; CAT.bx = Math.max(0, Math.min(244, CAT.bx + d)); if(!CAT.playing) catDraw(); }
+function catDraw(){
+  const cv = $('catCv'); if(!cv) return; const ctx = cv.getContext('2d'); if(!ctx) return;
+  ctx.fillStyle = '#0b2a4a'; ctx.fillRect(0,0,300,340);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = '22px serif';
+  CAT.items.forEach(it=>ctx.fillText(it.e, it.x, it.y));
+  ctx.font = '36px serif';
+  ctx.fillText('🧺', CAT.bx + 28, 316);
+}
+function startCatch(){
+  stopAllGames();
+  renderCatchGame();
+  CAT.playing = true;
+  $('catBtn').textContent = '🔁 もう一回';
+  $('catMsg').textContent = 'スタート！';
+  gIv(catStep, 30);
+}
+function catStep(){
+  if(!CAT || !CAT.playing) return;
+  CAT.tick++;
+  if(CAT.tick % 22 === 0){
+    const bomb = Math.random() < 0.22;
+    CAT.items.push({ x: 16 + Math.random()*268, y: -12, e: bomb ? '💣' : CAT_FRUITS[Math.floor(Math.random()*CAT_FRUITS.length)], bomb });
+  }
+  const speed = 2.1 + Math.min(2.5, CAT.score / 220);
+  const keep = [];
+  for(const it of CAT.items){
+    it.y += speed;
+    if(it.y >= 296 && it.y <= 330 && Math.abs(it.x - (CAT.bx + 28)) < 38){
+      if(it.bomb){
+        CAT.lives--;
+        $('catMsg').textContent = '💥 爆弾を拾っちゃった！ のこり ❤️×' + CAT.lives;
+        if(CAT.lives <= 0){
+          CAT.playing = false; stopAllGames();
+          const b = gSetBest('catch', CAT.score, false);
+          $('catMsg').textContent = '💥 ゲームオーバー！ スコア ' + CAT.score + '（ベスト ' + b + '）';
+          catDraw(); catScoreShow(); return;
+        }
+      } else { CAT.score += 10; }
+      continue;
+    }
+    if(it.y > 352) continue;
+    keep.push(it);
+  }
+  CAT.items = keep;
+  catDraw(); catScoreShow();
 }
 
 // ============================================================
