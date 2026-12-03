@@ -128,6 +128,9 @@ body.gamemode .game-stage{padding:10px;margin-top:6px}
 .reflex-box{height:200px;border-radius:14px;border:3px solid #2e3b4a;display:flex;align-items:center;justify-content:center;font-size:1.45rem;font-weight:900;cursor:pointer;margin:8px auto;max-width:340px;text-align:center;padding:10px;background:#232e3c;color:#e8edf2;user-select:none;-webkit-user-select:none}
 .color-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;max-width:320px;margin:8px auto}
 .color-btn{height:72px;border-radius:14px;border:3px solid #2e3b4a;cursor:pointer;font-size:1.15rem;font-weight:900;color:#fff;font-family:inherit;text-shadow:0 1px 3px rgba(0,0,0,.45)}
+.num-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;max-width:320px;margin:8px auto}
+.num-cell{height:56px;font-size:1.3rem;font-weight:900;border-radius:10px;border:3px solid #2e3b4a;background:#1971c2;color:#fff;cursor:pointer;font-family:inherit;padding:0;touch-action:none;user-select:none;-webkit-user-select:none}
+.num-cell.done{background:#2f9e44;opacity:.35}
 .vision-area{position:relative;width:min(300px,100%);aspect-ratio:1/1;margin:8px auto;background:#0b2a4a;border:3px solid #4dabf7;border-radius:8px;overflow:hidden;touch-action:none}
 .vision-target{position:absolute;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe066,#f08c00);display:flex;align-items:center;justify-content:center;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:0 2px 8px rgba(0,0,0,.4);line-height:1}
 .game-stage input[type="number"]{background:#232e3c;color:#e8edf2;border:3px solid #2e3b4a;border-radius:12px;padding:12px;font-size:1.2rem;width:130px;text-align:center;font-family:inherit}
@@ -268,7 +271,7 @@ const TABS = [
 const MORE_TILES = [
   ['brush','🪥','歯磨き記録','カメラガイド付き・朝と夜の記録'],
   ['migraine','🌦️','偏頭痛チェック','気圧と体調でリスク判定'],
-  ['games','🕹️','ゲーム','英語クエストとミニゲーム8本・家族ランキング'],
+  ['games','🕹️','ゲーム','英語クエストとミニゲーム9本・家族ランキング'],
   ['receipts','🧾','レシート','写真で撮ると自動で記録'],
   ['items','🔍','さがす','物の置き場所を家族で共有'],
   ['moods','🌤️','気分天気','今日の気分を天気で共有'],
@@ -3048,6 +3051,7 @@ const GAMES = [
   ['number','🔢','数字あて','1〜100の数字を 当てよう'],
   ['reflex','⚡','反射神経テスト','緑になったら すぐタップ'],
   ['vision','👀','動体視力まとあて','うごく丸を すばやくタップ'],
+  ['touch25','🔟','すうじタッチ25','1から25まで じゅんばんにタップして消そう'],
   ['color','🎨','色あわせスピードタップ','言われた色を すばやくタップ（速いほど高得点）'],
   ['catch','🧺','落ちものキャッチ','フルーツをキャッチ、爆弾は避けて'],
 ];
@@ -3077,6 +3081,7 @@ const GAME_META = {
   breakout:{ lower:false, unit:'点' }, mole:{ lower:false, unit:'点' },
   memory:{ lower:true, unit:'回' }, number:{ lower:true, unit:'回' },
   reflex:{ lower:true, unit:'ms' }, vision:{ lower:false, unit:'点' },
+  touch25:{ lower:true, unit:'秒' },
   color:{ lower:false, unit:'点' }, catch:{ lower:false, unit:'点' },
 };
 function rankTop3(scores, key){
@@ -3141,7 +3146,7 @@ function viewGames(){
 function gamesAfterRender(){
   if(tab!=='games' || !gameSel || gameSel==='english') return;
   const fn = { breakout:renderBreakout, mole:renderMole, memory:renderMemory,
-    number:renderNumber, reflex:renderReflex, vision:renderVision, color:renderColor, catch:renderCatchGame }[gameSel];
+    number:renderNumber, reflex:renderReflex, vision:renderVision, touch25:renderTouch25, color:renderColor, catch:renderCatchGame }[gameSel];
   if(fn) fn();
   const st = document.querySelector('#gameArea .game-stage');
   if(st) st.insertAdjacentHTML('beforeend', '<div id="gameRank"></div>');
@@ -3522,7 +3527,49 @@ function visEnd(){
   visScoreShow();
 }
 
-// ---------- ⑩ 落ちものキャッチ ----------
+// ---------- ⑩ すうじタッチ25 ----------
+let NT = null;
+function renderTouch25(){
+  NT = { next:1, startTs:0, playing:false };
+  $('gameArea').innerHTML = gStage(
+    gMsg('ntMsg', '1から25まで じゅんばんにタップして消そう！')
+    + gScore('ntScore')
+    + '<div class="gmsg" id="ntNext" style="font-size:1.3rem"></div>'
+    + '<div class="num-grid" id="ntGrid"></div>'
+    + '<div style="text-align:center"><button class="gbtn" id="ntBtn" onclick="startTouch25()">▶ スタート</button></div>');
+  $('ntGrid').innerHTML = Array.from({length:25}, (_, i) => '<button class="num-cell" id="nt' + (i + 1) + '">' + (i + 1) + '</button>').join('');
+  ntScoreShow(0);
+}
+function ntScoreShow(sec){ const b = gBest('touch25'); $('ntScore').textContent = 'タイム ' + sec + '秒' + (b !== null ? '　★ベスト ' + b + '秒' : ''); $('ntNext').textContent = NT && NT.playing ? 'つぎは ' + NT.next : ''; }
+function startTouch25(){
+  stopAllGames();
+  NT = { next:1, startTs:performance.now(), playing:true };
+  $('ntBtn').textContent = '🔁 もう一回';
+  $('ntMsg').textContent = '1から順番にタップ！';
+  const nums = gShuffle(Array.from({length:25}, (_, i) => i + 1));
+  $('ntGrid').innerHTML = nums.map(n => '<button class="num-cell" id="ntc' + n + '" onpointerdown="ntTap(' + n + ')">' + n + '</button>').join('');
+  ntScoreShow(0);
+  gIv(() => { if(NT && NT.playing) ntScoreShow(Math.floor((performance.now() - NT.startTs) / 1000)); }, 250);
+}
+function ntTap(n){
+  if(!NT || !NT.playing) return;
+  if(n !== NT.next) return; // 違う数字はそのまま（ペナルティなし）
+  const cell = $('ntc' + n);
+  if(cell) cell.classList.add('done');
+  NT.next++;
+  if(NT.next > 25){
+    NT.playing = false; stopAllGames();
+    const sec = Math.max(1, Math.round((performance.now() - NT.startTs) / 1000));
+    const b = gSetBest('touch25', sec, true);
+    $('ntMsg').textContent = '🎉 ぜんぶ消せた！ ' + sec + '秒（ベスト ' + b + '秒）';
+    $('ntNext').textContent = sec <= 30 ? '⚡ すごいはやさ！' : (sec <= 60 ? '👍 なかなかはやい！' : '🐢 つぎは もっと速く！');
+    ntScoreShow(sec);
+    return;
+  }
+  ntScoreShow(Math.floor((performance.now() - NT.startTs) / 1000));
+}
+
+// ---------- ⑪ 落ちものキャッチ ----------
 let CAT = null;
 const CAT_FRUITS = ['🍎','🍊','🍌','🍇','🍑','🍓'];
 function renderCatchGame(){
