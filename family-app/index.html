@@ -126,13 +126,10 @@ body.gamemode .game-stage{padding:10px;margin-top:6px}
 .mem-card.open{background:#fff8ec}
 .mem-card.done{background:#d3f9d8;opacity:.6}
 .reflex-box{height:200px;border-radius:14px;border:3px solid #2e3b4a;display:flex;align-items:center;justify-content:center;font-size:1.45rem;font-weight:900;cursor:pointer;margin:8px auto;max-width:340px;text-align:center;padding:10px;background:#232e3c;color:#e8edf2;user-select:none;-webkit-user-select:none}
-.maze-wrap{display:flex;justify-content:center;margin:8px 0}
-table.maze{border-collapse:collapse}
-table.maze td{width:27px;height:27px;text-align:center;font-size:1.02rem;padding:0;line-height:1}
-table.maze td.wall{background:#343a40}
-table.maze td.path{background:#fff8ec}
 .color-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;max-width:320px;margin:8px auto}
 .color-btn{height:72px;border-radius:14px;border:3px solid #2e3b4a;cursor:pointer;font-size:1.15rem;font-weight:900;color:#fff;font-family:inherit;text-shadow:0 1px 3px rgba(0,0,0,.45)}
+.vision-area{position:relative;width:min(300px,100%);aspect-ratio:1/1;margin:8px auto;background:#0b2a4a;border:3px solid #4dabf7;border-radius:8px;overflow:hidden;touch-action:none}
+.vision-target{position:absolute;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe066,#f08c00);display:flex;align-items:center;justify-content:center;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:0 2px 8px rgba(0,0,0,.4);line-height:1}
 .game-stage input[type="number"]{background:#232e3c;color:#e8edf2;border:3px solid #2e3b4a;border-radius:12px;padding:12px;font-size:1.2rem;width:130px;text-align:center;font-family:inherit}
 /* ダンス練習ノート（子ども向け・カラフル） */
 table.dcal{width:100%;border-collapse:collapse;background:#fff;margin-top:8px}
@@ -271,7 +268,7 @@ const TABS = [
 const MORE_TILES = [
   ['brush','🪥','歯磨き記録','カメラガイド付き・朝と夜の記録'],
   ['migraine','🌦️','偏頭痛チェック','気圧と体調でリスク判定'],
-  ['games','🕹️','ゲーム','英語クエストとレトロなミニゲーム10本'],
+  ['games','🕹️','ゲーム','英語クエストとミニゲーム8本・家族ランキング'],
   ['receipts','🧾','レシート','写真で撮ると自動で記録'],
   ['items','🔍','さがす','物の置き場所を家族で共有'],
   ['moods','🌤️','気分天気','今日の気分を天気で共有'],
@@ -418,7 +415,7 @@ async function doCreateFamily(){
 async function loadAll(){
   const since7 = dstr(addDays(new Date(), -6));
   const since31 = dstr(addDays(new Date(), -30));
-  const [m,i,f,mo,b,mg,en,ivs,ivh,ck,dl,dt,dp,nt,dy] = await Promise.all([
+  const [m,i,f,mo,b,mg,en,ivs,ivh,ck,dl,dt,dp,nt,dy,gs] = await Promise.all([
     sb.from('fam_members').select('*').eq('household_id', HID).order('created_at'),
     sb.from('fam_items').select('*').eq('household_id', HID).order('updated_at', {ascending:false}),
     sb.from('fam_foods').select('*').eq('household_id', HID).order('expiry_on'),
@@ -434,6 +431,7 @@ async function loadAll(){
     sb.from('fam_dance_practice').select('*').eq('household_id', HID).order('practice_date', {ascending:false}).order('created_at', {ascending:false}),
     sb.from('fam_notes').select('*').eq('household_id', HID).order('created_at', {ascending:false}),
     sb.from('fam_diary').select('*').eq('household_id', HID).order('diary_date', {ascending:false}).order('created_at', {ascending:false}),
+    sb.from('fam_game_scores').select('*').eq('household_id', HID).order('created_at', {ascending:false}).limit(500),
   ]);
   // 1つのテーブルが読めなくても他の画面まで真っ白にしないよう、テーブルごとに取り込む
   const failed = [];
@@ -457,6 +455,8 @@ async function loadAll(){
   // 日記も、テーブル未作成の間は静かに未準備扱いにして他画面へ影響させない
   if(!dy.error){ DIARY = dy.data || []; diaryTablesReady = true; } else { console.error(dy.error); DIARY = []; diaryTablesReady = false; }
   if(!diaryMember) diaryMember = MID;
+  // ゲームの家族ランキングも、テーブル未作成の間は静かに未準備扱いにする
+  if(!gs.error){ GSCORES = gs.data || []; scoresReady = true; } else { console.error(gs.error); GSCORES = []; scoresReady = false; }
   if(invPhotosFor && invPhotosFor !== HID){ INVPHOTOS = []; invPhotosFor = ''; }
   if(failed.length) toast('一部の読み込みに失敗しました（'+failed.join('・')+'）。時間をおいて開き直してください');
   if(!brushMember && MEMBERS.length) brushMember = MEMBERS[0].id;
@@ -3042,15 +3042,13 @@ async function delDiary(id){
 // ============================================================
 const GAMES = [
   ['english','🎮','英語クエスト','ゲームで楽しく英語を学ぼう'],
-  ['snake','🐍','へびゲーム','りんごを食べて ながくなろう'],
   ['breakout','🧱','ブロック崩し','ボールを はね返してブロックを消そう'],
   ['mole','🔨','もぐらたたき','もぐらが出たら すばやくタップ'],
   ['memory','🃏','神経衰弱','同じ絵のカードを そろえよう'],
-  ['janken','✊','じゃんけん連勝バトル','コンピュータに何連勝できるかな'],
   ['number','🔢','数字あて','1〜100の数字を 当てよう'],
   ['reflex','⚡','反射神経テスト','緑になったら すぐタップ'],
-  ['color','🎨','色あわせスピードタップ','言われた色を すばやくタップ'],
-  ['maze','🌀','迷路ゲーム','うさぎを ゴールまで連れていこう'],
+  ['vision','👀','動体視力まとあて','うごく丸を すばやくタップ'],
+  ['color','🎨','色あわせスピードタップ','言われた色を すばやくタップ（速いほど高得点）'],
   ['catch','🧺','落ちものキャッチ','フルーツをキャッチ、爆弾は避けて'],
 ];
 let gameSel = null;
@@ -3066,13 +3064,66 @@ function stopAllGames(){
 function gBest(k){ try{ const v = localStorage.getItem('famgame_best_'+k); return (v===null||v==='') ? null : Number(v); }catch(e){ return null; } }
 function gSetBest(k, v, lowerBetter){
   const b = gBest(k);
+  saveGameScore(k, v); // 家族ランキング（fam_game_scores）にも記録する
   if(b===null || (lowerBetter ? v<b : v>b)){ try{ localStorage.setItem('famgame_best_'+k, String(v)); }catch(e){} return v; }
   return b;
+}
+
+// ---------- 家族ランキング（fam_game_scores／誰が何点取ったか3位まで） ----------
+let GSCORES = [];
+let scoresReady = true; // fam_game_scores テーブルが無い（SQL未実行）間は false
+// [GAMELOGIC-START] ランキング集計（テスト対象／外部ユーティリティに依存しない）
+const GAME_META = {
+  breakout:{ lower:false, unit:'点' }, mole:{ lower:false, unit:'点' },
+  memory:{ lower:true, unit:'回' }, number:{ lower:true, unit:'回' },
+  reflex:{ lower:true, unit:'ms' }, vision:{ lower:false, unit:'点' },
+  color:{ lower:false, unit:'点' }, catch:{ lower:false, unit:'点' },
+};
+function rankTop3(scores, key){
+  const meta = GAME_META[key] || { lower:false, unit:'点' };
+  return (scores || []).filter(s => s.game_key === key)
+    .slice().sort((a, b) => meta.lower
+      ? (a.score - b.score || String(a.created_at).localeCompare(String(b.created_at)))
+      : (b.score - a.score || String(a.created_at).localeCompare(String(b.created_at))))
+    .slice(0, 3);
+}
+function colPoints(sec){ return Math.max(3, Math.round(30 - sec * 10)); }
+// [GAMELOGIC-END]
+async function loadGameScores(){
+  const r = await sb.from('fam_game_scores').select('*').eq('household_id', HID).order('created_at', {ascending:false}).limit(500);
+  if(!r.error){ GSCORES = r.data || []; scoresReady = true; }
+  else { console.error(r.error); scoresReady = false; }
+}
+async function saveGameScore(key, score){
+  if(!scoresReady) return;
+  const row = { household_id: HID, member_id: MID, member_name: MNAME, game_key: key, score: Math.round(score) };
+  const { error } = await sb.from('fam_game_scores').insert(row);
+  if(error){ console.error(error); return; }
+  GSCORES.unshift({ ...row, created_at: new Date().toISOString() });
+  renderGameRank();
+}
+function renderGameRank(){
+  const el = $('gameRank');
+  if(!el || !gameSel || gameSel === 'english') return;
+  if(!scoresReady){
+    el.innerHTML = '<p class="sub" style="color:#93a3b5;margin:10px 0 0">🏆 家族ランキングは準備中です（game-scores-tables.sql の実行が必要です）</p>';
+    return;
+  }
+  const top = rankTop3(GSCORES, gameSel);
+  const meta = GAME_META[gameSel] || { lower:false, unit:'点' };
+  if(!top.length){
+    el.innerHTML = '<p class="sub" style="color:#93a3b5;margin:10px 0 0">🏆 家族ランキング：まだ記録がありません。最初の記録を作ろう！</p>';
+    return;
+  }
+  const medals = ['🥇','🥈','🥉'];
+  el.innerHTML = '<div style="margin-top:12px"><b style="color:#ffd43b">🏆 家族ランキング（3位まで）</b>'
+    + top.map((s, i) => '<div class="row" style="justify-content:space-between;border-top:1px solid #2e3b4a;padding:6px 2px"><span>' + medals[i] + ' ' + esc(s.member_name) + '</span><b>' + s.score + ' ' + meta.unit + '</b><span class="sub" style="color:#93a3b5">' + esc(fmtDate(String(s.created_at || '').slice(0, 10))) + '</span></div>').join('')
+    + '</div>';
 }
 function openGame(k){ stopAllGames(); gameSel = k; draw(); window.scrollTo(0,0); }
 function backToGames(){ stopAllGames(); gameSel = null; draw(); window.scrollTo(0,0); }
 function viewGames(){
-  let h = '<h2 style="margin:10px 0 2px">🕹️ ゲーム</h2><p class="sub">遊びたいゲームを選んでね。スコアはこのスマホに保存されます。</p>';
+  let h = '<h2 style="margin:10px 0 2px">🕹️ ゲーム</h2><p class="sub">遊びたいゲームを選んでね。スコアは家族で共有され、各ゲームにランキング（3位まで）が出ます。</p>';
   if(!gameSel){
     h += '<div class="grid2">' + GAMES.map(([k,e,t,d])=>{
       const b = k==='english' ? null : gBest(k);
@@ -3089,9 +3140,12 @@ function viewGames(){
 }
 function gamesAfterRender(){
   if(tab!=='games' || !gameSel || gameSel==='english') return;
-  const fn = { snake:renderSnake, breakout:renderBreakout, mole:renderMole, memory:renderMemory, janken:renderJanken,
-    number:renderNumber, reflex:renderReflex, color:renderColor, maze:renderMaze, catch:renderCatchGame }[gameSel];
+  const fn = { breakout:renderBreakout, mole:renderMole, memory:renderMemory,
+    number:renderNumber, reflex:renderReflex, vision:renderVision, color:renderColor, catch:renderCatchGame }[gameSel];
   if(fn) fn();
+  const st = document.querySelector('#gameArea .game-stage');
+  if(st) st.insertAdjacentHTML('beforeend', '<div id="gameRank"></div>');
+  renderGameRank();
 }
 function gStage(inner){ return '<div class="game-stage">' + inner + '</div>'; }
 function gMsg(id, text){ return '<div class="gmsg" id="'+id+'">' + text + '</div>'; }
@@ -3100,63 +3154,9 @@ function gShuffle(a){ for(let i=a.length-1;i>0;i--){ const j = Math.floor(Math.r
 document.addEventListener('keydown', e=>{
   if(tab!=='games' || !gameSel) return;
   const m = { ArrowUp:[0,-1], ArrowDown:[0,1], ArrowLeft:[-1,0], ArrowRight:[1,0] }[e.key];
-  if(gameSel==='snake' && m){ snkDir(m[0], m[1]); e.preventDefault(); }
-  else if(gameSel==='maze' && m){ mazeMove(m[0], m[1]); e.preventDefault(); }
-  else if(gameSel==='breakout'){ if(e.key==='ArrowLeft'){ brkMove(-34); e.preventDefault(); } if(e.key==='ArrowRight'){ brkMove(34); e.preventDefault(); } }
+  if(gameSel==='breakout'){ if(e.key==='ArrowLeft'){ brkMove(-34); e.preventDefault(); } if(e.key==='ArrowRight'){ brkMove(34); e.preventDefault(); } }
   else if(gameSel==='catch'){ if(e.key==='ArrowLeft'){ catMove(-28); e.preventDefault(); } if(e.key==='ArrowRight'){ catMove(28); e.preventDefault(); } }
 });
-
-// ---------- ① へびゲーム ----------
-let SNK = null;
-function renderSnake(){
-  SNK = { body:[[7,7],[6,7],[5,7]], dir:[1,0], next:[1,0], apple:[11,7], score:0, alive:false };
-  $('gameArea').innerHTML = gStage(
-    gMsg('snkMsg', 'りんごを食べて長くなろう！')
-    + gScore('snkScore')
-    + '<canvas id="snkCv" class="game-canvas" width="300" height="300"></canvas>'
-    + '<div style="text-align:center"><button class="gbtn" id="snkBtn" onclick="startSnake()">▶ スタート</button></div>'
-    + '<div class="gpad"><span class="sp"></span><button onpointerdown="snkDir(0,-1)">⬆</button><span class="sp"></span>'
-    + '<button onpointerdown="snkDir(-1,0)">⬅</button><button onpointerdown="snkDir(0,1)">⬇</button><button onpointerdown="snkDir(1,0)">➡</button></div>'
-    + '<p class="sub" style="color:#93a3b5;text-align:center;margin-bottom:0">ボタンか矢印キーで操作できます</p>');
-  snkDraw(); snkScoreShow();
-}
-function snkScoreShow(){ const b = gBest('snake'); $('snkScore').textContent = 'スコア ' + SNK.score + (b!==null ? '　★ベスト ' + b : ''); }
-function snkDraw(){
-  const cv = $('snkCv'); if(!cv) return; const ctx = cv.getContext('2d'); if(!ctx) return;
-  ctx.fillStyle = '#0b3d2e'; ctx.fillRect(0,0,300,300);
-  ctx.font = '17px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText('🍎', SNK.apple[0]*20+10, SNK.apple[1]*20+11);
-  SNK.body.forEach((s,i)=>{ ctx.fillStyle = i===0 ? '#a9e34b' : '#69db7c'; ctx.fillRect(s[0]*20+2, s[1]*20+2, 16, 16); });
-}
-function snkDir(x, y){ if(!SNK) return; if(SNK.dir[0] === -x && SNK.dir[1] === -y) return; SNK.next = [x, y]; }
-function startSnake(){
-  stopAllGames();
-  SNK = { body:[[7,7],[6,7],[5,7]], dir:[1,0], next:[1,0], apple:[11,7], score:0, alive:true };
-  $('snkBtn').textContent = '🔁 もう一回';
-  $('snkMsg').textContent = 'がんばれー！';
-  snkDraw(); snkScoreShow();
-  gIv(snkStep, 160);
-}
-function snkStep(){
-  if(!SNK || !SNK.alive) return;
-  SNK.dir = SNK.next;
-  const head = [SNK.body[0][0] + SNK.dir[0], SNK.body[0][1] + SNK.dir[1]];
-  const hitWall = head[0] < 0 || head[0] > 14 || head[1] < 0 || head[1] > 14;
-  const hitSelf = SNK.body.some(s=>s[0]===head[0] && s[1]===head[1]);
-  if(hitWall || hitSelf){
-    SNK.alive = false; stopAllGames();
-    const b = gSetBest('snake', SNK.score, false);
-    $('snkMsg').textContent = '💥 ゲームオーバー！ スコア ' + SNK.score + '（ベスト ' + b + '）';
-    snkScoreShow(); return;
-  }
-  SNK.body.unshift(head);
-  if(head[0]===SNK.apple[0] && head[1]===SNK.apple[1]){
-    SNK.score++;
-    do { SNK.apple = [Math.floor(Math.random()*15), Math.floor(Math.random()*15)]; }
-    while(SNK.body.some(s=>s[0]===SNK.apple[0] && s[1]===SNK.apple[1]));
-  } else SNK.body.pop();
-  snkDraw(); snkScoreShow();
-}
 
 // ---------- ② ブロック崩し ----------
 let BRK = null;
@@ -3314,49 +3314,6 @@ function memFlip(i){
   memScoreShow();
 }
 
-// ---------- ⑤ じゃんけん連勝バトル ----------
-let JK = null;
-const JK_HANDS = [['✊','グー'],['✌️','チョキ'],['✋','パー']];
-function renderJanken(){
-  JK = { streak:0, playing:false, over:false };
-  $('gameArea').innerHTML = gStage(
-    gMsg('jkMsg', 'コンピュータと じゃんけん勝負！')
-    + gScore('jkScore')
-    + '<div style="text-align:center;font-size:4.2rem;min-height:92px" id="jkCpu">❓</div>'
-    + '<div class="gmsg" id="jkResult" style="min-height:1.5em"></div>'
-    + '<div class="grow-btns">'
-    + JK_HANDS.map((h,i)=>'<button onclick="jkPlay('+i+')">' + h[0] + '<br><span style="font-size:.75rem">' + h[1] + '</span></button>').join('')
-    + '</div>'
-    + '<div style="text-align:center;margin-top:12px"><button class="gbtn" id="jkBtn" onclick="startJanken()">▶ スタート</button></div>');
-  jkScoreShow();
-}
-function jkScoreShow(){ const b = gBest('janken'); $('jkScore').textContent = '🔥 連勝 ' + JK.streak + (b!==null ? '　★ベスト ' + b + '連勝' : ''); }
-function startJanken(){
-  stopAllGames();
-  JK = { streak:0, playing:true, over:false };
-  $('jkBtn').textContent = '🔁 もう一回';
-  $('jkCpu').textContent = '❓';
-  $('jkResult').textContent = '';
-  $('jkMsg').textContent = '手を選んでね。あいこは ノーカウント！';
-  jkScoreShow();
-}
-function jkPlay(i){
-  if(!JK || !JK.playing || JK.over) return;
-  const cpu = Math.floor(Math.random()*3);
-  $('jkCpu').textContent = JK_HANDS[cpu][0];
-  // i が勝つ条件: グー(0)>チョキ(1), チョキ(1)>パー(2), パー(2)>グー(0)
-  const win = (i - cpu + 3) % 3 === 2;
-  if(i === cpu){ $('jkResult').textContent = 'あいこ！ もう一回選んでね'; }
-  else if(win){ JK.streak++; $('jkResult').textContent = '🎉 勝ち！ ' + JK.streak + '連勝'; }
-  else {
-    JK.over = true;
-    const b = gSetBest('janken', JK.streak, false);
-    $('jkResult').textContent = '💥 負けちゃった…';
-    $('jkMsg').textContent = '記録 ' + JK.streak + '連勝（ベスト ' + b + '連勝）';
-  }
-  jkScoreShow();
-}
-
 // ---------- ⑥ 数字あて ----------
 let NUM = null;
 function renderNumber(){
@@ -3443,9 +3400,9 @@ function rfxTap(){
 let COL = null;
 const COL_COLORS = [['あか','#e03131'],['あお','#1971c2'],['きいろ','#f5a400'],['みどり','#2f9e44'],['むらさき','#7048e8'],['ピンク','#e64980']];
 function renderColor(){
-  COL = { round:0, score:0, target:-1, playing:false, t0:0 };
+  COL = { round:0, score:0, target:-1, playing:false, t0:0, totalMs:0 };
   $('gameArea').innerHTML = gStage(
-    gMsg('colMsg', '言われた色のボタンを すばやくタップ！（10問）')
+    gMsg('colMsg', '言われた色のボタンを すばやくタップ！（10問・速いほど高得点）')
     + gScore('colScore')
     + '<div class="gmsg" id="colQ" style="font-size:1.35rem"></div>'
     + '<div class="color-grid" id="colGrid"></div>'
@@ -3455,7 +3412,7 @@ function renderColor(){
 function colScoreShow(){ const b = gBest('color'); $('colScore').textContent = 'スコア ' + COL.score + '　問題 ' + Math.min(COL.round, 10) + '/10' + (b!==null ? '　★ベスト ' + b : ''); }
 function startColor(){
   stopAllGames();
-  COL = { round:0, score:0, target:-1, playing:true, t0:0 };
+  COL = { round:0, score:0, target:-1, playing:true, t0:0, totalMs:0 };
   $('colBtn').textContent = '🔁 もう一回';
   $('colMsg').textContent = '10問チャレンジ中！';
   colNext();
@@ -3474,9 +3431,10 @@ function colTap(i){
   if(!COL || !COL.playing) return;
   if(i === COL.target){
     const sec = (performance.now() - COL.t0) / 1000;
-    COL.score += 10 + (sec < 1 ? 5 : (sec < 2 ? 2 : 0));
+    COL.totalMs += performance.now() - COL.t0;
+    COL.score += colPoints(sec);
   } else {
-    COL.score = Math.max(0, COL.score - 3);
+    COL.score = Math.max(0, COL.score - 5);
     $('colMsg').textContent = '💦 ちがう色だよ。『' + COL_COLORS[COL.target][0] + '』をタップしてね';
     colScoreShow(); return;
   }
@@ -3485,73 +3443,68 @@ function colTap(i){
     const b = gSetBest('color', COL.score, false);
     $('colQ').textContent = '🎉 終了！';
     $('colGrid').innerHTML = '';
-    $('colMsg').textContent = 'スコア ' + COL.score + '（ベスト ' + b + '）おつかれさま！';
+    $('colMsg').textContent = 'スコア ' + COL.score + '（ベスト ' + b + '）平均 ' + (COL.totalMs / 10 / 1000).toFixed(2) + '秒 おつかれさま！';
   } else colNext();
   colScoreShow();
 }
 
-// ---------- ⑨ 迷路ゲーム ----------
-const MAZE = [
-  '###########',
-  '#S....#...#',
-  '#.##..#.#.#',
-  '#..#....#.#',
-  '##.#.####.#',
-  '#....#....#',
-  '#.####.##.#',
-  '#.#.....#.#',
-  '#.#.#####.#',
-  '#...#...#G#',
-  '###########',
-];
-let MZ = null;
-function renderMaze(){
-  MZ = { x:1, y:1, steps:0, done:false };
+// ---------- ⑨ 動体視力まとあて ----------
+let VIS = null;
+function renderVision(){
+  VIS = { x:110, y:110, vx:2.2, vy:1.8, size:64, score:0, hits:0, left:30, playing:false };
   $('gameArea').innerHTML = gStage(
-    gMsg('mzMsg', 'うさぎを ニンジンまで連れていこう！')
-    + gScore('mzScore')
-    + '<div class="maze-wrap"><table class="maze" id="mzTable"></table></div>'
-    + '<div style="text-align:center"><button class="gbtn" id="mzBtn" onclick="startMaze()">▶ スタート</button></div>'
-    + '<div class="gpad"><span class="sp"></span><button onpointerdown="mazeMove(0,-1)">⬆</button><span class="sp"></span>'
-    + '<button onpointerdown="mazeMove(-1,0)">⬅</button><button onpointerdown="mazeMove(0,1)">⬇</button><button onpointerdown="mazeMove(1,0)">➡</button></div>'
-    + '<p class="sub" style="color:#93a3b5;text-align:center;margin-bottom:0">ボタンか矢印キーで操作できます</p>');
-  mzDraw(); mzScoreShow();
+    gMsg('visMsg', 'うごく丸を すばやくタップ！（30秒）')
+    + gScore('visScore')
+    + '<div class="vision-area" id="visArea"><div class="vision-target" id="visTgt">⭐</div></div>'
+    + '<div style="text-align:center"><button class="gbtn" id="visBtn" onclick="startVision()">▶ スタート</button></div>');
+  visScoreShow(); visPlace();
+  $('visTgt').addEventListener('pointerdown', e => { e.preventDefault(); visHit(); });
 }
-function mzScoreShow(){ const b = gBest('maze'); $('mzScore').textContent = '歩数 ' + MZ.steps + (b!==null ? '　★ベスト ' + b + '歩' : ''); }
-function mzDraw(){
-  const t = $('mzTable'); if(!t) return;
-  let h = '';
-  for(let y=0; y<MAZE.length; y++){
-    h += '<tr>';
-    for(let x=0; x<MAZE[y].length; x++){
-      const c = MAZE[y][x];
-      let s = '';
-      if(MZ.x===x && MZ.y===y) s = '🐰';
-      else if(c==='G') s = '🥕';
-      h += '<td class="' + (c==='#' ? 'wall' : 'path') + '">' + s + '</td>';
-    }
-    h += '</tr>';
-  }
-  t.innerHTML = h;
+function visScoreShow(){ const b = gBest('vision'); $('visScore').textContent = 'スコア ' + VIS.score + '　ヒット ' + VIS.hits + '　のこり ' + Math.max(0, VIS.left) + '秒' + (b !== null ? '　★ベスト ' + b : ''); }
+function visPlace(){
+  const t = $('visTgt'); if(!t) return;
+  t.style.width = VIS.size + 'px'; t.style.height = VIS.size + 'px';
+  t.style.left = VIS.x + 'px'; t.style.top = VIS.y + 'px';
+  t.style.fontSize = Math.round(VIS.size * 0.55) + 'px';
 }
-function startMaze(){
+function startVision(){
   stopAllGames();
-  MZ = { x:1, y:1, steps:0, done:false };
-  $('mzBtn').textContent = '🔁 もう一回';
-  $('mzMsg').textContent = 'がんばれー！';
-  mzDraw(); mzScoreShow();
+  VIS = { x:110, y:110, vx:2.2, vy:1.8, size:64, score:0, hits:0, left:30, playing:true };
+  $('visBtn').textContent = '🔁 もう一回';
+  $('visMsg').textContent = '丸をタップしてね！ だんだん速く・小さくなるよ';
+  visPlace(); visScoreShow();
+  gIv(visStep, 30);
+  gIv(() => { if(!VIS || !VIS.playing) return; VIS.left--; visScoreShow(); if(VIS.left <= 0) visEnd(); }, 1000);
 }
-function mazeMove(dx, dy){
-  if(!MZ || MZ.done) return;
-  const nx = MZ.x + dx, ny = MZ.y + dy;
-  if(MAZE[ny][nx] === '#') return;
-  MZ.x = nx; MZ.y = ny; MZ.steps++;
-  if(MAZE[ny][nx] === 'G'){
-    MZ.done = true;
-    const b = gSetBest('maze', MZ.steps, true);
-    $('mzMsg').textContent = '🎉 ゴール！ ' + MZ.steps + '歩で着いたよ（ベスト ' + b + '歩）';
-  }
-  mzDraw(); mzScoreShow();
+function visStep(){
+  if(!VIS || !VIS.playing) return;
+  const area = $('visArea'); if(!area) return;
+  const max = Math.max(0, area.clientWidth - VIS.size);
+  VIS.x += VIS.vx; VIS.y += VIS.vy;
+  if(VIS.x < 0){ VIS.x = 0; VIS.vx = Math.abs(VIS.vx); }
+  if(VIS.x > max){ VIS.x = max; VIS.vx = -Math.abs(VIS.vx); }
+  if(VIS.y < 0){ VIS.y = 0; VIS.vy = Math.abs(VIS.vy); }
+  if(VIS.y > max){ VIS.y = max; VIS.vy = -Math.abs(VIS.vy); }
+  visPlace();
+}
+function visHit(){
+  if(!VIS || !VIS.playing) return;
+  VIS.hits++;
+  VIS.score += 10 + Math.floor(VIS.hits / 3) * 2;
+  const sp = Math.min(6.5, 2.2 + VIS.hits * 0.18);
+  const ang = Math.random() * Math.PI * 2;
+  VIS.vx = Math.cos(ang) * sp; VIS.vy = Math.sin(ang) * sp;
+  VIS.size = Math.max(32, 64 - VIS.hits);
+  const area = $('visArea');
+  const max = Math.max(0, (area ? area.clientWidth : 300) - VIS.size);
+  VIS.x = Math.random() * max; VIS.y = Math.random() * max;
+  visPlace(); visScoreShow();
+}
+function visEnd(){
+  VIS.playing = false; stopAllGames();
+  const b = gSetBest('vision', VIS.score, false);
+  $('visMsg').textContent = '⏰ 終了！ スコア ' + VIS.score + '（ベスト ' + b + '）';
+  visScoreShow();
 }
 
 // ---------- ⑩ 落ちものキャッチ ----------
