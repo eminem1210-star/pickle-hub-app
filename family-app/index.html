@@ -3451,14 +3451,23 @@ function colTap(i){
 // ---------- ⑨ 動体視力まとあて ----------
 let VIS = null;
 function renderVision(){
-  VIS = { x:110, y:110, vx:2.2, vy:1.8, size:64, score:0, hits:0, left:30, playing:false };
+  VIS = { x:100, y:100, vx:80, vy:60, size:78, score:0, hits:0, left:30, playing:false, lastTs:0 };
   $('gameArea').innerHTML = gStage(
     gMsg('visMsg', 'うごく丸を すばやくタップ！（30秒）')
     + gScore('visScore')
     + '<div class="vision-area" id="visArea"><div class="vision-target" id="visTgt">⭐</div></div>'
     + '<div style="text-align:center"><button class="gbtn" id="visBtn" onclick="startVision()">▶ スタート</button></div>');
   visScoreShow(); visPlace();
-  $('visTgt').addEventListener('pointerdown', e => { e.preventDefault(); visHit(); });
+  // 的の近くをタップしても当たるように、判定はエリア側で少し甘めに行う
+  $('visArea').addEventListener('pointerdown', e => {
+    e.preventDefault();
+    if(!VIS || !VIS.playing) return;
+    const r = $('visArea').getBoundingClientRect();
+    const tx = e.clientX - r.left, ty = e.clientY - r.top;
+    const cx = VIS.x + VIS.size / 2, cy = VIS.y + VIS.size / 2;
+    const dist = Math.hypot(tx - cx, ty - cy);
+    if(dist <= VIS.size / 2 + 18) visHit();
+  });
 }
 function visScoreShow(){ const b = gBest('vision'); $('visScore').textContent = 'スコア ' + VIS.score + '　ヒット ' + VIS.hits + '　のこり ' + Math.max(0, VIS.left) + '秒' + (b !== null ? '　★ベスト ' + b : ''); }
 function visPlace(){
@@ -3469,35 +3478,41 @@ function visPlace(){
 }
 function startVision(){
   stopAllGames();
-  VIS = { x:110, y:110, vx:2.2, vy:1.8, size:64, score:0, hits:0, left:30, playing:true };
+  VIS = { x:100, y:100, vx:80, vy:60, size:78, score:0, hits:0, left:30, playing:true, lastTs:0 };
   $('visBtn').textContent = '🔁 もう一回';
-  $('visMsg').textContent = '丸をタップしてね！ だんだん速く・小さくなるよ';
+  $('visMsg').textContent = '丸をタップしてね！ 当てるたびに少し速く・小さくなるよ';
   visPlace(); visScoreShow();
-  gIv(visStep, 30);
+  GT.raf = requestAnimationFrame(visFrame);
   gIv(() => { if(!VIS || !VIS.playing) return; VIS.left--; visScoreShow(); if(VIS.left <= 0) visEnd(); }, 1000);
 }
-function visStep(){
+function visFrame(ts){
   if(!VIS || !VIS.playing) return;
   const area = $('visArea'); if(!area) return;
+  if(!VIS.lastTs) VIS.lastTs = ts;
+  const dt = Math.min(0.05, (ts - VIS.lastTs) / 1000);
+  VIS.lastTs = ts;
   const max = Math.max(0, area.clientWidth - VIS.size);
-  VIS.x += VIS.vx; VIS.y += VIS.vy;
+  VIS.x += VIS.vx * dt; VIS.y += VIS.vy * dt;
   if(VIS.x < 0){ VIS.x = 0; VIS.vx = Math.abs(VIS.vx); }
   if(VIS.x > max){ VIS.x = max; VIS.vx = -Math.abs(VIS.vx); }
   if(VIS.y < 0){ VIS.y = 0; VIS.vy = Math.abs(VIS.vy); }
   if(VIS.y > max){ VIS.y = max; VIS.vy = -Math.abs(VIS.vy); }
   visPlace();
+  GT.raf = requestAnimationFrame(visFrame);
 }
 function visHit(){
   if(!VIS || !VIS.playing) return;
   VIS.hits++;
   VIS.score += 10 + Math.floor(VIS.hits / 3) * 2;
-  const sp = Math.min(6.5, 2.2 + VIS.hits * 0.18);
+  // テレポートせず、その場から方向を変えて少し速く・小さくする（目で追い続けられる）
+  const sp = Math.min(330, Math.hypot(VIS.vx, VIS.vy) + 14);
   const ang = Math.random() * Math.PI * 2;
   VIS.vx = Math.cos(ang) * sp; VIS.vy = Math.sin(ang) * sp;
-  VIS.size = Math.max(32, 64 - VIS.hits);
+  VIS.size = Math.max(44, VIS.size - 2);
   const area = $('visArea');
   const max = Math.max(0, (area ? area.clientWidth : 300) - VIS.size);
-  VIS.x = Math.random() * max; VIS.y = Math.random() * max;
+  VIS.x = Math.min(Math.max(0, VIS.x), max); VIS.y = Math.min(Math.max(0, VIS.y), max);
+  const t = $('visTgt'); if(t){ t.textContent = '💥'; setTimeout(() => { const tt = $('visTgt'); if(tt) tt.textContent = '⭐'; }, 130); }
   visPlace(); visScoreShow();
 }
 function visEnd(){
