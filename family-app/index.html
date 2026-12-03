@@ -139,8 +139,9 @@ body.gamemode .game-stage{padding:10px;margin-top:6px}
 .dcal-b{display:flex;gap:2px;flex-wrap:wrap;justify-content:center;min-height:18px}
 .diary-ini{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;font-size:.62rem;font-weight:900;color:#22301f;border:1px solid rgba(0,0,0,.15)}
 .diary-more{font-size:.6rem;color:var(--sub);font-weight:800}
-.diary-cards{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;-webkit-overflow-scrolling:touch}
-.diary-cards .card{flex:0 0 88%;scroll-snap-align:start;margin:0}
+.diary-row{background:#fff;border:2px solid var(--line);border-radius:var(--radius);padding:10px 12px;margin:8px 0}
+.diary-body{white-space:pre-wrap;margin-top:6px;cursor:pointer;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.diary-body.open{display:block}
 .num-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;max-width:320px;margin:8px auto}
 .num-cell{height:56px;font-size:1.3rem;font-weight:900;border-radius:10px;border:3px solid #2e3b4a;background:#1971c2;color:#fff;cursor:pointer;font-family:inherit;padding:0;touch-action:none;user-select:none;-webkit-user-select:none}
 .num-cell.done{background:#2f9e44;opacity:.35}
@@ -2989,6 +2990,18 @@ function diaryCaptureForm(){
   diaryForm.event = $('dy_event').value;
   diaryForm.body = $('dy_body').value;
 }
+let diaryOpen = {}; // 展開中の日記 id
+function diaryToggle(id){ diaryOpen[id] = !diaryOpen[id]; draw(); }
+function diaryRowHtml(e){
+  const open = !!diaryOpen[e.id];
+  return '<div class="diary-row">'
+    + '<div class="row" style="justify-content:space-between"><span><span class="diary-ini" style="background:' + diaryMemberColor(e.member_id) + ';width:24px;height:24px;font-size:.8rem">' + esc(noteInitial(e.member_name)) + '</span> <b>' + esc(e.member_name) + '</b></span>'
+    + '<button class="g" style="min-height:32px;padding:2px 8px;font-size:.75rem" onclick="delDiary(\'' + e.id + '\')">削除</button></div>'
+    + '<div class="row" style="margin-top:4px"><span class="chip">' + esc(e.mood) + '</span><span class="chip">' + esc(e.weather) + '</span><span class="chip">' + esc(e.event_cat) + '</span></div>'
+    + '<div class="diary-body' + (open ? ' open' : '') + '" onclick="diaryToggle(\'' + e.id + '\')">' + esc(e.body || '（本文なし）') + '</div>'
+    + (open ? '<div class="sub" style="text-align:right">タップで閉じる △</div>' : '<div class="sub" style="text-align:right">タップで全体を表示 ▽</div>')
+    + '</div>';
+}
 function diaryCardHtml(e){
   return '<div class="card"><div class="row" style="justify-content:space-between"><b>' + esc(fmtDate(e.diary_date)) + '｜' + esc(e.member_name) + 'の日記</b>'
     + '<button class="g" style="min-height:36px;padding:4px 10px" onclick="delDiary(\'' + e.id + '\')">削除</button></div>'
@@ -3058,10 +3071,10 @@ function viewDiary(){
     + diaryCalHtml() + '</div>';
   const dayList = diaryFor(DIARY, diaryMember, diaryDate);
   h += '<div class="box"><div class="row" style="justify-content:space-between"><button class="g" onclick="diaryMoveDay(-1)">◀ 前の日</button><b>' + esc(fmtDate(diaryDate)) + (diaryMember ? '｜' + esc(memberName(diaryMember)) : '｜全員') + 'の日記</b><button class="g" onclick="diaryMoveDay(1)">次の日 ▶</button></div>'
-    + '<div id="diarySwipe" style="margin-top:10px"><div class="diary-cards">'
-    + (dayList.length ? dayList.map(diaryCardHtml).join('') : '<div class="card">この日の日記はまだありません。下のフォームから書けます。</div>')
-    + '</div></div>'
-    + '<p class="sub" style="margin-bottom:0">カードは横にスライドして見られます。端まで来てスワイプすると前後の日に移動します。</p></div>';
+    + '<div id="diarySwipe" style="margin-top:6px">'
+    + (dayList.length ? dayList.map(diaryRowHtml).join('') : '<div class="card">この日の日記はまだありません。下のフォームから書けます。</div>')
+    + '</div>'
+    + '<p class="sub" style="margin-bottom:0">本文をタップすると全体が見えます。左右にスワイプすると前後の日に移動します。</p></div>';
   const recent = diaryRecent(DIARY, diaryMember, 10).filter(e => e.diary_date !== diaryDate);
   if(recent.length){
     h += '<div class="box"><b>🗂️ ' + (diaryMember ? esc(memberName(diaryMember)) : 'みんな') + 'の最近の日記</b>' + recent.map(diaryCardHtml).join('') + '</div>';
@@ -3080,17 +3093,14 @@ function viewDiary(){
 function diaryAfterRender(){
   const wrap = $('diarySwipe');
   if(!wrap) return;
-  const scroller = wrap.querySelector('.diary-cards');
   let sx = 0, sy = 0;
   wrap.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive:true });
   wrap.addEventListener('touchend', e => {
     const dx = e.changedTouches[0].clientX - sx;
     const dy = e.changedTouches[0].clientY - sy;
     if(Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-    const atStart = !scroller || scroller.scrollLeft <= 4;
-    const atEnd = !scroller || scroller.scrollLeft + scroller.clientWidth >= scroller.scrollWidth - 4;
-    if(dx > 0 && atStart) diaryMoveDay(-1);
-    else if(dx < 0 && atEnd) diaryMoveDay(1);
+    if(dx > 0) diaryMoveDay(-1);
+    else diaryMoveDay(1);
   }, { passive:true });
 }
 async function saveDiary(){
