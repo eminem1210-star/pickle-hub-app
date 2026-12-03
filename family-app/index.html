@@ -131,8 +131,6 @@ body.gamemode .game-stage{padding:10px;margin-top:6px}
 .num-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;max-width:320px;margin:8px auto}
 .num-cell{height:56px;font-size:1.3rem;font-weight:900;border-radius:10px;border:3px solid #2e3b4a;background:#1971c2;color:#fff;cursor:pointer;font-family:inherit;padding:0;touch-action:none;user-select:none;-webkit-user-select:none}
 .num-cell.done{background:#2f9e44;opacity:.35}
-.vision-area{position:relative;width:min(300px,100%);aspect-ratio:1/1;margin:8px auto;background:#0b2a4a;border:3px solid #4dabf7;border-radius:8px;overflow:hidden;touch-action:none}
-.vision-target{position:absolute;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe066,#f08c00);display:flex;align-items:center;justify-content:center;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:0 2px 8px rgba(0,0,0,.4);line-height:1}
 .game-stage input[type="number"]{background:#232e3c;color:#e8edf2;border:3px solid #2e3b4a;border-radius:12px;padding:12px;font-size:1.2rem;width:130px;text-align:center;font-family:inherit}
 /* ダンス練習ノート（子ども向け・カラフル） */
 table.dcal{width:100%;border-collapse:collapse;background:#fff;margin-top:8px}
@@ -271,7 +269,7 @@ const TABS = [
 const MORE_TILES = [
   ['brush','🪥','歯磨き記録','カメラガイド付き・朝と夜の記録'],
   ['migraine','🌦️','偏頭痛チェック','気圧と体調でリスク判定'],
-  ['games','🕹️','ゲーム','英語クエストとミニゲーム9本・家族ランキング'],
+  ['games','🕹️','ゲーム','英語クエストとミニゲーム8本・家族ランキング'],
   ['receipts','🧾','レシート','写真で撮ると自動で記録'],
   ['items','🔍','さがす','物の置き場所を家族で共有'],
   ['moods','🌤️','気分天気','今日の気分を天気で共有'],
@@ -3050,7 +3048,6 @@ const GAMES = [
   ['memory','🃏','神経衰弱','同じ絵のカードを そろえよう'],
   ['number','🔢','数字あて','1〜100の数字を 当てよう'],
   ['reflex','⚡','反射神経テスト','緑になったら すぐタップ'],
-  ['vision','👀','動体視力まとあて','うごく丸を すばやくタップ'],
   ['touch25','🔟','すうじタッチ25','1から25まで じゅんばんにタップして消そう'],
   ['color','🎨','色あわせスピードタップ','言われた色を すばやくタップ（速いほど高得点）'],
   ['catch','🧺','落ちものキャッチ','フルーツをキャッチ、爆弾は避けて'],
@@ -3080,7 +3077,7 @@ let scoresReady = true; // fam_game_scores テーブルが無い（SQL未実行�
 const GAME_META = {
   breakout:{ lower:false, unit:'点' }, mole:{ lower:false, unit:'点' },
   memory:{ lower:true, unit:'回' }, number:{ lower:true, unit:'回' },
-  reflex:{ lower:true, unit:'ms' }, vision:{ lower:false, unit:'点' },
+  reflex:{ lower:true, unit:'ms' },
   touch25:{ lower:true, unit:'秒' },
   color:{ lower:false, unit:'点' }, catch:{ lower:false, unit:'点' },
 };
@@ -3146,7 +3143,7 @@ function viewGames(){
 function gamesAfterRender(){
   if(tab!=='games' || !gameSel || gameSel==='english') return;
   const fn = { breakout:renderBreakout, mole:renderMole, memory:renderMemory,
-    number:renderNumber, reflex:renderReflex, vision:renderVision, touch25:renderTouch25, color:renderColor, catch:renderCatchGame }[gameSel];
+    number:renderNumber, reflex:renderReflex, touch25:renderTouch25, color:renderColor, catch:renderCatchGame }[gameSel];
   if(fn) fn();
   const st = document.querySelector('#gameArea .game-stage');
   if(st) st.insertAdjacentHTML('beforeend', '<div id="gameRank"></div>');
@@ -3451,80 +3448,6 @@ function colTap(i){
     $('colMsg').textContent = 'スコア ' + COL.score + '（ベスト ' + b + '）平均 ' + (COL.totalMs / 10 / 1000).toFixed(2) + '秒 おつかれさま！';
   } else colNext();
   colScoreShow();
-}
-
-// ---------- ⑨ 動体視力まとあて ----------
-let VIS = null;
-function renderVision(){
-  VIS = { x:100, y:100, vx:80, vy:60, size:78, score:0, hits:0, left:30, playing:false, lastTs:0 };
-  $('gameArea').innerHTML = gStage(
-    gMsg('visMsg', 'うごく丸を すばやくタップ！（30秒）')
-    + gScore('visScore')
-    + '<div class="vision-area" id="visArea"><div class="vision-target" id="visTgt">⭐</div></div>'
-    + '<div style="text-align:center"><button class="gbtn" id="visBtn" onclick="startVision()">▶ スタート</button></div>');
-  visScoreShow(); visPlace();
-  // 的の近くをタップしても当たるように、判定はエリア側で少し甘めに行う
-  $('visArea').addEventListener('pointerdown', e => {
-    e.preventDefault();
-    if(!VIS || !VIS.playing) return;
-    const r = $('visArea').getBoundingClientRect();
-    const tx = e.clientX - r.left, ty = e.clientY - r.top;
-    const cx = VIS.x + VIS.size / 2, cy = VIS.y + VIS.size / 2;
-    const dist = Math.hypot(tx - cx, ty - cy);
-    if(dist <= VIS.size / 2 + 18) visHit();
-  });
-}
-function visScoreShow(){ const b = gBest('vision'); $('visScore').textContent = 'スコア ' + VIS.score + '　ヒット ' + VIS.hits + '　のこり ' + Math.max(0, VIS.left) + '秒' + (b !== null ? '　★ベスト ' + b : ''); }
-function visPlace(){
-  const t = $('visTgt'); if(!t) return;
-  t.style.width = VIS.size + 'px'; t.style.height = VIS.size + 'px';
-  t.style.left = VIS.x + 'px'; t.style.top = VIS.y + 'px';
-  t.style.fontSize = Math.round(VIS.size * 0.55) + 'px';
-}
-function startVision(){
-  stopAllGames();
-  VIS = { x:100, y:100, vx:80, vy:60, size:78, score:0, hits:0, left:30, playing:true, lastTs:0 };
-  $('visBtn').textContent = '🔁 もう一回';
-  $('visMsg').textContent = '丸をタップしてね！ 当てるたびに少し速く・小さくなるよ';
-  visPlace(); visScoreShow();
-  GT.raf = requestAnimationFrame(visFrame);
-  gIv(() => { if(!VIS || !VIS.playing) return; VIS.left--; visScoreShow(); if(VIS.left <= 0) visEnd(); }, 1000);
-}
-function visFrame(ts){
-  if(!VIS || !VIS.playing) return;
-  const area = $('visArea'); if(!area) return;
-  if(!VIS.lastTs) VIS.lastTs = ts;
-  const dt = Math.min(0.05, (ts - VIS.lastTs) / 1000);
-  VIS.lastTs = ts;
-  const max = Math.max(0, area.clientWidth - VIS.size);
-  VIS.x += VIS.vx * dt; VIS.y += VIS.vy * dt;
-  if(VIS.x < 0){ VIS.x = 0; VIS.vx = Math.abs(VIS.vx); }
-  if(VIS.x > max){ VIS.x = max; VIS.vx = -Math.abs(VIS.vx); }
-  if(VIS.y < 0){ VIS.y = 0; VIS.vy = Math.abs(VIS.vy); }
-  if(VIS.y > max){ VIS.y = max; VIS.vy = -Math.abs(VIS.vy); }
-  visPlace();
-  GT.raf = requestAnimationFrame(visFrame);
-}
-function visHit(){
-  if(!VIS || !VIS.playing) return;
-  VIS.hits++;
-  VIS.score += 10 + Math.floor(VIS.hits / 3) * 2;
-  // テレポートせず、その場から方向を変えて少し速く・小さくする（目で追い続けられる）
-  const sp = Math.min(330, Math.hypot(VIS.vx, VIS.vy) + 14);
-  const ang = Math.random() * Math.PI * 2;
-  VIS.vx = Math.cos(ang) * sp; VIS.vy = Math.sin(ang) * sp;
-  VIS.size = Math.max(44, VIS.size - 2);
-  const area = $('visArea');
-  const max = Math.max(0, (area ? area.clientWidth : 300) - VIS.size);
-  VIS.x = Math.min(Math.max(0, VIS.x), max); VIS.y = Math.min(Math.max(0, VIS.y), max);
-  const t = $('visTgt'); if(t){ t.textContent = '💥'; setTimeout(() => { const tt = $('visTgt'); if(tt) tt.textContent = '⭐'; }, 130); }
-  visPlace(); visScoreShow();
-}
-function visEnd(){
-  VIS.playing = false; stopAllGames();
-  const b = gSetBest('vision', VIS.score, false);
-  $('visMsg').textContent = '⏰ 終了！ スコア ' + VIS.score + '（ベスト ' + b + '）';
-  visScoreShow();
 }
 
 // ---------- ⑩ すうじタッチ25 ----------
