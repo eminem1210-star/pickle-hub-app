@@ -277,6 +277,7 @@ const MORE_TILES = [
   ['moods','🌤️','気分天気','今日の気分を天気で共有'],
   ['dance','💃','ダンス練習ノート','レッスン記録と練習メモ・スタンプ'],
   ['notes','📌','付箋','家族への伝言・メモを貼る'],
+  ['diary','📖','日記','人と日付を選んで書く・家族で読める'],
 ];
 const ITEM_CATS = ['書類・お金','衣類','キッチン','洗面・お風呂','子ども用品','薬・衛生','文具・工具','電気・ケーブル','季節もの','その他'];
 const FOOD_CATS = ['野菜・果物','肉・魚','乳製品・卵','パン・麺・ごはん','惣菜・加工品','飲み物','調味料・その他'];
@@ -417,7 +418,7 @@ async function doCreateFamily(){
 async function loadAll(){
   const since7 = dstr(addDays(new Date(), -6));
   const since31 = dstr(addDays(new Date(), -30));
-  const [m,i,f,mo,b,mg,en,ivs,ivh,ck,dl,dt,dp,nt] = await Promise.all([
+  const [m,i,f,mo,b,mg,en,ivs,ivh,ck,dl,dt,dp,nt,dy] = await Promise.all([
     sb.from('fam_members').select('*').eq('household_id', HID).order('created_at'),
     sb.from('fam_items').select('*').eq('household_id', HID).order('updated_at', {ascending:false}),
     sb.from('fam_foods').select('*').eq('household_id', HID).order('expiry_on'),
@@ -432,6 +433,7 @@ async function loadAll(){
     sb.from('fam_dance_todos').select('*').eq('household_id', HID).order('created_at'),
     sb.from('fam_dance_practice').select('*').eq('household_id', HID).order('practice_date', {ascending:false}).order('created_at', {ascending:false}),
     sb.from('fam_notes').select('*').eq('household_id', HID).order('created_at', {ascending:false}),
+    sb.from('fam_diary').select('*').eq('household_id', HID).order('diary_date', {ascending:false}).order('created_at', {ascending:false}),
   ]);
   // 1つのテーブルが読めなくても他の画面まで真っ白にしないよう、テーブルごとに取り込む
   const failed = [];
@@ -452,6 +454,9 @@ async function loadAll(){
   else { if(dl.error) console.error(dl.error); if(dt.error) console.error(dt.error); if(dp.error) console.error(dp.error); DANCELOGS = []; DANCETODOS = []; DANCEPRAC = []; danceTablesReady = false; }
   // 付箋も、テーブル未作成の間は静かに未準備扱いにして他画面へ影響させない
   if(!nt.error){ NOTES = nt.data || []; notesTablesReady = true; } else { console.error(nt.error); NOTES = []; notesTablesReady = false; }
+  // 日記も、テーブル未作成の間は静かに未準備扱いにして他画面へ影響させない
+  if(!dy.error){ DIARY = dy.data || []; diaryTablesReady = true; } else { console.error(dy.error); DIARY = []; diaryTablesReady = false; }
+  if(!diaryMember) diaryMember = MID;
   if(invPhotosFor && invPhotosFor !== HID){ INVPHOTOS = []; invPhotosFor = ''; }
   if(failed.length) toast('一部の読み込みに失敗しました（'+failed.join('・')+'）。時間をおいて開き直してください');
   if(!brushMember && MEMBERS.length) brushMember = MEMBERS[0].id;
@@ -487,6 +492,7 @@ function draw(){
   else if(tab==='receipts'){ root.innerHTML = viewReceipts(); rcpAfterRender(); }
   else if(tab==='dance') root.innerHTML = viewDance();
   else if(tab==='notes') root.innerHTML = viewNotes();
+  else if(tab==='diary') root.innerHTML = viewDiary();
 }
 function memberName(id){ const m=MEMBERS.find(x=>x.id===id); return m?m.name:'?'; }
 function memberOptions(sel){ return MEMBERS.map(m=>'<option value="'+m.id+'"'+(m.id===sel?' selected':'')+'>'+esc(m.name)+'</option>').join(''); }
@@ -2926,6 +2932,107 @@ async function delNote(id){
   if(error){ console.error(error); toast('削除に失敗しました'); return; }
   toast('削除しました');
   await loadNotes();
+}
+
+// ============================================================
+// 9) 日記（人と日付を選んで書く・読む）
+// テーブル: fam_diary
+// 人・気分・天気・出来事はプルダウンで選ぶ。本文は自由入力。
+// ============================================================
+let DIARY = [];
+let diaryTablesReady = true; // fam_diary テーブルが無い（SQL未実行）間は false
+let diaryMember = '';        // 読む人の選択（member_id）
+let diaryDate = '';          // 読む日の選択（YYYY-MM-DD）
+let diaryForm = null;        // 書くフォームの選択状態（再描画で消えないよう保持）
+
+// [DIARYLOGIC-START] プルダウン項目と絞り込み（テスト対象／外部ユーティリティに依存しない）
+const DIARY_MOODS = ['😆 さいこう','😊 たのしい','😐 ふつう','😌 おちついた','😢 かなしい','😴 つかれた','😡 おこった'];
+const DIARY_WEATHERS = ['☀️ はれ','🌤️ はれ ときどき くもり','☁️ くもり','🌧️ あめ','⛈️ かみなり','❄️ ゆき'];
+const DIARY_EVENTS = ['🏠 おうち','🏫 学校・幼稚園','💃 ダンス','🏓 ピックルボール','🚗 おでかけ','🍚 ごはん','🎮 あそび','📚 べんきょう','💼 お仕事','🎉 イベント','✏️ その他'];
+function diaryFor(entries, memberId, date){
+  return (entries || []).filter(e => e.member_id === memberId && (!date || e.diary_date === date));
+}
+function diaryRecent(entries, memberId, n){
+  return (entries || []).filter(e => e.member_id === memberId).slice(0, n || 10);
+}
+// [DIARYLOGIC-END]
+
+async function loadDiary(){
+  const r = await sb.from('fam_diary').select('*').eq('household_id', HID).order('diary_date', {ascending:false}).order('created_at', {ascending:false});
+  if(!r.error){ DIARY = r.data || []; diaryTablesReady = true; }
+  else { console.error(r.error); diaryTablesReady = false; }
+  if(tab === 'diary' || tab === 'board') draw();
+}
+function diaryInitForm(){
+  if(!diaryForm) diaryForm = { member: MID, date: dstr(new Date()), mood: DIARY_MOODS[1], weather: DIARY_WEATHERS[0], event: DIARY_EVENTS[0], body: '' };
+}
+function diaryCaptureForm(){
+  if(!$('dy_member')) return;
+  diaryForm.member = $('dy_member').value;
+  diaryForm.date = $('dy_date').value;
+  diaryForm.mood = $('dy_mood').value;
+  diaryForm.weather = $('dy_weather').value;
+  diaryForm.event = $('dy_event').value;
+  diaryForm.body = $('dy_body').value;
+}
+function diaryCardHtml(e){
+  return '<div class="card"><div class="row" style="justify-content:space-between"><b>' + esc(fmtDate(e.diary_date)) + '｜' + esc(e.member_name) + 'の日記</b>'
+    + '<button class="g" style="min-height:36px;padding:4px 10px" onclick="delDiary(\'' + e.id + '\')">削除</button></div>'
+    + '<div class="row" style="margin-top:6px"><span class="chip">' + esc(e.mood) + '</span><span class="chip">' + esc(e.weather) + '</span><span class="chip">' + esc(e.event_cat) + '</span></div>'
+    + (e.body ? '<p style="white-space:pre-wrap;margin:8px 0 0">' + esc(e.body) + '</p>' : '')
+    + '</div>';
+}
+function viewDiary(){
+  let h = '<h2 style="margin:10px 0 2px">📖 日記</h2><p class="sub">人と日付を選んで、その日の日記を読んだり書いたりできます。</p>';
+  if(!diaryTablesReady){
+    return h + '<div class="box"><b>準備がまだ終わっていません</b><p class="sub">この機能を使うには、Supabase の SQL Editor で「diary-tables.sql」を1回実行してください。実行後に開き直すと使えるようになります。</p></div>';
+  }
+  diaryInitForm();
+  if(!diaryMember) diaryMember = MID;
+  if(!diaryDate) diaryDate = dstr(new Date());
+  const dayList = diaryFor(DIARY, diaryMember, diaryDate);
+  const recent = diaryRecent(DIARY, diaryMember, 10).filter(e => e.diary_date !== diaryDate);
+  h += '<div class="box"><b>📖 日記を読む</b>'
+    + '<label>人</label><select onchange="diaryCaptureForm();diaryMember=this.value;draw()">' + MEMBERS.map(m => '<option value="' + m.id + '"' + (m.id === diaryMember ? ' selected' : '') + '>' + esc(m.name) + '</option>').join('') + '</select>'
+    + '<label>日付</label><input type="date" value="' + diaryDate + '" onchange="diaryCaptureForm();diaryDate=this.value;draw()">'
+    + '<div style="margin-top:10px">'
+    + (dayList.length ? dayList.map(diaryCardHtml).join('') : '<p class="sub">この日の日記はまだありません。下のフォームから書けます。</p>')
+    + '</div></div>';
+  if(recent.length){
+    h += '<div class="box"><b>🗂️ ' + esc(memberName(diaryMember)) + 'の最近の日記</b>' + recent.map(diaryCardHtml).join('') + '</div>';
+  }
+  const f = diaryForm;
+  h += '<div class="box"><b>✏️ 日記を書く</b>'
+    + '<label>人</label><select id="dy_member">' + MEMBERS.map(m => '<option value="' + m.id + '"' + (m.id === f.member ? ' selected' : '') + '>' + esc(m.name) + '</option>').join('') + '</select>'
+    + '<label>日付</label><input type="date" id="dy_date" value="' + f.date + '">'
+    + '<label>きょうの気分</label><select id="dy_mood">' + DIARY_MOODS.map(v => '<option' + (v === f.mood ? ' selected' : '') + '>' + v + '</option>').join('') + '</select>'
+    + '<label>天気</label><select id="dy_weather">' + DIARY_WEATHERS.map(v => '<option' + (v === f.weather ? ' selected' : '') + '>' + v + '</option>').join('') + '</select>'
+    + '<label>いちばんの出来事</label><select id="dy_event">' + DIARY_EVENTS.map(v => '<option' + (v === f.event ? ' selected' : '') + '>' + v + '</option>').join('') + '</select>'
+    + '<label>日記の内容</label><textarea id="dy_body" rows="4" placeholder="今日あったことを書いてね" oninput="diaryForm.body=this.value">' + esc(f.body) + '</textarea>'
+    + '<div class="row" style="margin-top:10px"><button onclick="saveDiary()" style="flex:1">📖 保存する</button></div></div>';
+  return h;
+}
+async function saveDiary(){
+  diaryInitForm();
+  const memberId = $('dy_member').value;
+  const m = MEMBERS.find(x => x.id === memberId);
+  const row = { household_id: HID, member_id: memberId, member_name: m ? m.name : MNAME,
+    diary_date: $('dy_date').value || dstr(new Date()), mood: $('dy_mood').value, weather: $('dy_weather').value,
+    event_cat: $('dy_event').value, body: ($('dy_body').value || '').trim(), created_by: MNAME };
+  if(!row.body && !confirm('内容が空ですが、このまま保存しますか？')) return;
+  const { error } = await sb.from('fam_diary').insert(row);
+  if(error){ console.error(error); toast('保存に失敗しました'); return; }
+  diaryForm.body = '';
+  diaryMember = memberId; diaryDate = row.diary_date;
+  toast('日記を保存しました 📖');
+  await loadDiary();
+}
+async function delDiary(id){
+  if(!confirm('この日記を削除しますか？')) return;
+  const { error } = await sb.from('fam_diary').delete().eq('id', id).eq('household_id', HID);
+  if(error){ console.error(error); toast('削除に失敗しました'); return; }
+  toast('削除しました');
+  await loadDiary();
 }
 
 // ============================================================
