@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>海のぬし釣り 〜東海の覇者〜</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#05080f;--bt:#1b2a44;--fg:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:'DotGothic16',sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center}
+#c{width:min(100vw,calc((100vh - 190px)*4/3));aspect-ratio:4/3;image-rendering:pixelated;background:#000;max-height:100%}
+#pad{display:flex;justify-content:space-between;align-items:center;width:min(100vw,520px);padding:8px 16px;box-sizing:border-box}
+#dp{display:grid;grid-template:repeat(3,44px)/repeat(3,44px);gap:2px}
+#ab{display:flex;gap:10px;align-items:center}
+button{background:var(--bt);color:var(--fg);border:2px solid #fff;border-radius:10px;font:inherit;font-size:16px;touch-action:none;padding:0}
+.r{border-radius:50%;width:54px;height:54px}.big{width:74px;height:74px;background:#a3262e}
+#mu{width:34px;height:34px;font-size:14px}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="pad">
+<div id="dp"><button data-k="u" style="grid-area:1/2">▲</button><button data-k="l" style="grid-area:2/1">◀</button><button data-k="r" style="grid-area:2/3">▶</button><button data-k="d" style="grid-area:3/2">▼</button></div>
+<div id="ab"><button id="mu">♪</button><button data-k="b" class="r">B</button><button data-k="a" class="r big">A</button></div>
+</div>
+<script>
+const W=320,H=240,cv=document.getElementById('c'),g=cv.getContext('2d');cv.width=W;cv.height=H;
+const cl=(v,a,b)=>Math.max(a,Math.min(b,v)),rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.random()*a.length|0];
+const K={u:0,d:0,l:0,r:0,a:0,b:0};let P={};
+function setK(k,v){if(v&&!K[k])P[k]=1;K[k]=v}
+const KM={ArrowUp:'u',w:'u',W:'u',ArrowDown:'d',s:'d',S:'d',ArrowLeft:'l',a:'l',A:'l',ArrowRight:'r',d:'r',D:'r',z:'a',Z:'a',j:'a',J:'a',Enter:'a',' ':'a',x:'b',X:'b',k:'b',K:'b',Escape:'b'};
+addEventListener('keydown',e=>{aInit();if(e.key=='m'||e.key=='M'){togMute();return}const k=KM[e.key];if(k){e.preventDefault();setK(k,1)}});
+addEventListener('keyup',e=>{const k=KM[e.key];if(k)setK(k,0)});
+addEventListener('blur',()=>{for(const k in K)K[k]=0});
+document.querySelectorAll('[data-k]').forEach(b=>{const k=b.dataset.k;b.addEventListener('pointerdown',e=>{e.preventDefault();aInit();setK(k,1)});['pointerup','pointercancel','pointerleave'].forEach(n=>b.addEventListener(n,()=>setK(k,0)));b.addEventListener('contextmenu',e=>e.preventDefault())});
+document.getElementById('mu').addEventListener('pointerdown',e=>{e.preventDefault();aInit();togMute()});
+
+/* ===== AUDIO ===== */
+let ac,mg,NB,mute=false,song=null,sst=0,nt=0;
+const SG={
+f:{bpm:116,lw:'square',nd:1.7,d:1,l:[72,0,76,0,79,0,76,0,74,0,77,0,81,0,77,0,72,0,76,0,79,0,84,0,83,0,79,0,76,0,74,0],b:[48,53,55,48,50,53,55,55]},
+u:{bpm:84,lw:'triangle',nd:1.8,d:0,l:[67,0,0,0,71,0,0,0,69,0,0,0,64,0,0,0,67,0,0,0,72,0,0,0,71,0,0,0,62,0,0,0],b:[43,40,41,38,43,45,38,43]},
+x:{bpm:150,lw:'square',nd:1,d:1,l:[69,72,76,72,69,72,76,72,67,71,74,71,67,71,74,71,65,69,72,69,65,69,72,69,64,68,71,68,64,68,71,76],b:[45,45,43,43,41,41,40,40]},
+z:{bpm:168,lw:'sawtooth',nd:1,d:1,l:[57,60,63,60,57,60,63,66,56,59,62,59,56,59,62,65,53,57,60,57,53,57,60,63,52,56,59,56,52,56,59,64],b:[33,33,32,32,29,29,28,28]}};
+const mf=n=>440*2**((n-69)/12);
+function aInit(){if(ac){if(ac.state=='suspended')ac.resume();return}
+ try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){return}
+ mg=ac.createGain();mg.gain.value=mute?0:.7;mg.connect(ac.destination);
+ NB=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+ const s=ac.createBufferSource();s.buffer=NB;s.loop=true;const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=500;
+ const wg=ac.createGain();wg.gain.value=.05;const o=ac.createOscillator();o.frequency.value=.12;const og=ac.createGain();og.gain.value=.035;
+ o.connect(og);og.connect(wg.gain);s.connect(f);f.connect(wg);wg.connect(mg);s.start();o.start();
+ nt=ac.currentTime+.1;setInterval(sched,30)}
+function togMute(){mute=!mute;if(mg)mg.gain.value=mute?0:.7}
+function tn(fr,du,ty,v,sl,dl){if(!ac)return;ty=ty||'square';v=v||.07;const t=ac.currentTime+Math.max(0,dl||0),o=ac.createOscillator(),gn=ac.createGain();o.type=ty;o.frequency.setValueAtTime(fr,t);
+ if(sl)o.frequency.linearRampToValueAtTime(Math.max(20,fr+sl),t+du);gn.gain.setValueAtTime(v,t);gn.gain.exponentialRampToValueAtTime(.001,t+du);o.connect(gn);gn.connect(mg);o.start(t);o.stop(t+du+.02)}
+function nz(du,v,fq,dl){if(!ac)return;const t=ac.currentTime+Math.max(0,dl||0),s=ac.createBufferSource(),f=ac.createBiquadFilter(),gn=ac.createGain();s.buffer=NB;f.type='highpass';f.frequency.value=fq||2000;
+ gn.gain.setValueAtTime(v||.1,t);gn.gain.exponentialRampToValueAtTime(.001,t+du);s.connect(f);f.connect(gn);gn.connect(mg);s.start(t,Math.random());s.stop(t+du+.02)}
+function setSong(n){if(song!==n){song=n;sst=0;if(ac)nt=ac.currentTime+.05}}
+function sched(){if(!ac||!song)return;const S=SG[song],sd=60/S.bpm/2;
+ while(nt<ac.currentTime+.12){const i=sst%32,t=nt-ac.currentTime,l=S.l[i];
+  if(l)tn(mf(l),sd*S.nd,S.lw,S.lw=='sawtooth'?.03:.045,0,t);
+  if(i%2==0){const b=S.b[i>>2];tn(mf(i%4==2?b+12:b),sd*1.8,'triangle',.12,0,t)}
+  if(S.d){if(i%4==0)tn(120,.1,'sine',.2,-90,t);if(i%8==4)nz(.09,.07,1500,t);if(i%2==1)nz(.03,.03,6000,t)}
+  sst++;nt+=sd}}
+function vib(p){try{if(navigator.vibrate)navigator.vibrate(p)}catch(e){}}
+function se(n){if(!ac)return;const T={
+ ok:()=>tn(660,.08,'square',.06),cur:()=>tn(520,.04,'square',.04),no:()=>tn(150,.18,'square',.06,-60),
+ coin:()=>{tn(988,.08,'square',.06);tn(1319,.2,'square',.06,0,.08)},
+ cast:()=>{tn(300,.3,'square',.05,600);nz(.25,.08,800)},splash:()=>nz(.3,.12,500),tick:()=>tn(1200,.03,'square',.05),
+ bite:()=>{tn(880,.08);tn(1175,.12,'square',.08,0,.09)},
+ hit:()=>{tn(200,.15,'sawtooth',.09,500);tn(900,.2,'square',.08,0,.12)},
+ warn:()=>{tn(180,.25,'sawtooth',.09,-40);tn(150,.25,'sawtooth',.09,-40,.12)},
+ reel:()=>tn(700+Math.random()*60,.025,'square',.025),
+ brk:()=>{tn(500,.5,'sawtooth',.1,-450);nz(.3,.1)},
+ catch:()=>[72,76,79,84,79,84].forEach((m,i)=>tn(mf(m),.18,'square',.07,0,i*.11)),
+ nu:()=>[60,63,66,72,75,78,84].forEach((m,i)=>tn(mf(m),.25,'sawtooth',.06,0,i*.13))};T[n]&&T[n]()}
+
+/* ===== DATA ===== */
+const AN=['知多・師崎の防波堤','三河湾・干潟と河口','伊勢湾・神島沖','遠州灘・表浜海岸','駿河湾・深海'];
+const AH=['堤防の足元をさぐれ。','干潟のボトムを狙え。','タナを深く。潮に負けるな。','荒波のサーフ。ドラグを使え。','深海は重い。装備を整えよ。'];
+const WC=['#2f7fc0','#3c8a7a','#1f5aa0','#2b7aa3','#0b1f4a'];
+// 名前,エリア,最小,最大,単価/cm,強さ,タナ(0浅-1深),行動(0普通1走る2底3ジャンプ4重い),豆知識,ヌシ
+const F=[
+['アジ',0,12,32,5,1,.3,0,'堤防サビキの定番。名古屋ではアジフライも人気。'],
+['イワシ',0,8,20,4,1,.2,0,'群れで回遊する。しらす丼の仲間。'],
+['ハゼ',0,8,25,7,1,.85,0,'砂底を好む。天ぷらが絶品。'],
+['カサゴ',0,12,30,9,2,.9,2,'根魚。味噌汁にすると最高。'],
+['メバル',0,12,28,8,2,.55,0,'夕マズメから夜に好調。煮付けに。'],
+['クロダイ',0,25,55,10,3,.7,1,'三河ではチヌと呼ぶ。警戒心が強い。'],
+['オニカサゴの主',0,45,45,100,4,.9,2,'師崎の岩場に棲む伝説の根魚。',1],
+['スズキ',1,40,95,12,3,.4,1,'出世魚。シーバスの名で人気。'],
+['マゴチ',1,35,70,14,3,.88,2,'夏の高級魚。薄造りが絶品。'],
+['キビレ',1,25,50,11,2,.6,0,'黄色いヒレのチヌの仲間。'],
+['アオリイカ',1,20,40,16,2,.5,1,'甘みが強い。エギで狙う。'],
+['マダコ',1,30,60,12,3,.95,2,'三河湾の名物。たこ飯にも。'],
+['オオニベの主',1,110,110,100,6,.7,4,'河口に潜む幻の巨大魚。',1],
+['マダイ',2,30,75,22,4,.75,0,'伊勢湾の高級魚。めでたい魚。'],
+['ワラサ',2,50,80,18,5,.35,1,'ブリの手前。強烈な引き。'],
+['サワラ',2,50,95,16,4,.25,1,'春の味覚。歯が鋭い。'],
+['ヒラメ',2,35,75,25,4,.92,2,'冬が旬。縁側が絶品。'],
+['トラフグ',2,25,48,40,3,.8,0,'伊勢湾は有名な産地。'],
+['イセワン大マダイ',2,95,95,130,7,.78,0,'神島沖の主。桜色の巨体。',1],
+['座布団ヒラメ',3,60,95,30,5,.93,2,'遠州灘の座布団サイズ！'],
+['ショゴ',3,30,55,20,5,.4,1,'カンパチの若魚。疾走する。'],
+['シイラ',3,60,120,15,5,.15,3,'ジャンプ連発の外洋魚。'],
+['オオニベ',3,60,105,28,6,.65,4,'遠州灘の大物。重い引き。'],
+['エンシュウオオヒラメ',3,105,105,160,8,.93,2,'遠州灘の主。砂に潜む王。',1],
+['キンメダイ',4,30,55,50,5,.7,4,'駿河湾の名物。煮付けが最高。'],
+['タチウオ',4,70,125,30,5,.4,1,'銀色の太刀。夜に好調。'],
+['アカムツ',4,25,42,110,5,.85,4,'ノドグロ。脂の王様。'],
+['深海ザメ',4,80,160,25,6,.95,4,'深海にひそむ謎のサメ。'],
+['リュウグウノツカイ',4,450,450,50,10,.6,4,'駿河湾の伝説の巨大魚。',1]];
+const BOSS=[];F.forEach((f,i)=>{if(f[9])BOSS[f[1]]=i});
+const GN={rod:['サビキ竿','ルアーロッド','投げ竿','船竿','深海ロッド'],reel:['スピニング','スピニングS','両軸リール','電動リール','強力電動'],line:['ナイロン','フロロ','PE0.8','PE2.0','PE4.0']},GP=[250,900,3000,9000];
+const PN=['朝マズメ','昼','夕マズメ','夜'];
+const NH=['マズメ時は大物が寄ってくるぞ。朝と夕方を狙え！','ヌシは決まったタナにしかいない。底か中層か見極めろ。','魚が暴れたら巻くな！Bでドラグを出せ！','ナイスキャストで魚が寄りやすくなるぞ。','ひつまぶしを食うとラインが強くなるぜ。','アタリが出ても焦るな。ガツンときてから合わせろ。'];
+const BL=[{x:24,y:122,w:60,h:44,c:'#c0392b',s:'釣',n:'釣具屋'},{x:130,y:122,w:60,h:44,c:'#2e86c1',s:'魚',n:'魚市場'},{x:236,y:122,w:60,h:44,c:'#d4a017',s:'宿',n:'宿屋'}];
+const KEY='umi_nushi_v1';
+const def=()=>({v:1,money:200,bait:10,rod:0,reel:0,line:0,area:0,hp:100,hpm:100,rec:{},inv:[],boss:{},time:360,buff:0,cnt:0,ach:{}});
+let G=def(),sc='title',M=null,Msg=null,T=0,pl={x:160,y:192,f:1},u,fi,res,ca,zk={i:0},shake=0,hasSave=false;
+try{hasSave=!!localStorage.getItem(KEY)}catch(e){}
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.v==1){G=Object.assign(def(),s);return true}}catch(e){}return false}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(G))}catch(e){}}
+
+const ACH=[['first','初釣り','魚を1匹釣る'],['ten','つり名人','魚を10匹釣る'],['fifty','大漁','魚を50匹釣る'],['boss1','ヌシ狩り','ヌシを1匹釣る'],['boss5','東海の覇者','ヌシを5匹すべて'],['ranker','ランカー','★3サイズを釣る'],['rich','大金持ち','所持金10,000円'],['full','魚拓コンプ','全29種コンプリート'],['gear','フル装備','道具をすべてMAX']];
+let pendingAch=[];
+function checkAch(stars){if(!G.ach)G.ach={};const has=id=>!!G.ach[id],bossN=Object.keys(G.boss).length;
+ const cond={first:G.cnt>=1,ten:G.cnt>=10,fifty:G.cnt>=50,boss1:bossN>=1,boss5:bossN>=5,ranker:stars>=3||has('ranker'),rich:G.money>=10000,full:Object.keys(G.rec).length>=F.length,gear:G.rod>=4&&G.reel>=4&&G.line>=4};
+ for(const a of ACH)if(cond[a[0]]&&!has(a[0])){G.ach[a[0]]=1;pendingAch.push(a[1])}}
+function achSay(){say('【じっせき】\n'+ACH.map(a=>(G.ach&&G.ach[a[0]]?'✓ ':'？ ')+a[1]+'（'+a[2]+'）').join('\n'))}
+function phase(){const h=(G.time/60)%24;if(h>=4.5&&h<7.5)return 0;if(h>=7.5&&h<16)return 1;if(h>=16&&h<18.5)return 2;return 3}
+
+/* ===== DRAW HELPERS ===== */
+function rc(x,y,w,h,c){g.fillStyle=c;g.fillRect(x|0,y|0,Math.max(0,w|0),Math.max(0,h|0))}
+function tx(s,x,y,c,sz,al){g.font=(sz||12)+'px DotGothic16,sans-serif';g.fillStyle=c||'#fff';g.textAlign=al||'left';g.textBaseline='top';g.fillText(s,x,y)}
+function win(x,y,w,h){rc(x,y,w,h,'#fff');rc(x+2,y+2,w-4,h-4,'#000')}
+function wrap(s,mw){g.font='12px DotGothic16,sans-serif';const o=[];let c='';for(const ch of s){if(ch=='\n'||g.measureText(c+ch).width>mw){o.push(c);c=ch=='\n'?'':ch}else c+=ch}o.push(c);return o}
+function fish(x,y,l,d,c,bs){const h=Math.max(4,l*.3);
+ for(let i=0;i<l;i+=2){const t=d>0?i/l:1-i/l,hh=Math.sin(Math.PI*Math.pow(t,.7))*h;rc(x-l/2+i,y-hh/2,2,hh+1,c)}
+ const t0=d>0?x-l/2-3:x+l/2+1,st=Math.max(1,l/30);
+ for(let k=0;k<6;k++)rc(t0+(d>0?-k*st:k*st),y-h*.15-k*h*.07,2,h*.3+k*h*.14,c);
+ rc(x+d*l*.36,y-h*.12,Math.max(2,l*.03),Math.max(2,l*.03),bs?'#f33':'#9ac')}
+function man(x,y,hc,bc,f,b){x|=0;y=(y|0)-(b?Math.abs(Math.sin(T*12))*2|0:0);rc(x-4,y-22,8,3,hc);rc(x-3,y-19,6,5,'#f2c08a');rc(x+(f>0?1:-2),y-18,1,1,'#000');rc(x-4,y-14,8,8,bc);rc(x-4,y-6,3,6,'#223');rc(x+1,y-6,3,6,'#223');
+ if(hc=='#d33'){rc(x+(f>0?4:-9),y-16,5,2,'#964');rc(x+(f>0?8:-10),y-24,2,10,'#964')}}
+function say(s,cb){Msg={l:wrap(s,282),p:0,cb}}
+function msgUp(){if(P.a||P.b){se('cur');if((Msg.p+1)*3<Msg.l.length)Msg.p++;else{const c=Msg.cb;Msg=null;c&&c()}}}
+function msgDraw(){win(8,172,304,62);Msg.l.slice(Msg.p*3,Msg.p*3+3).forEach((s,i)=>tx(s,18,181+i*16));if((Msg.p+1)*3<Msg.l.length&&(T*3|0)%2)tx('▼',296,218)}
+function openM(t,bld,o){M=Object.assign({t,bld,i:0},o||{})}
+function closeM(){M=null}
+function menuUp(){const it=M.bld(),n=it.length;if(M.i>=n)M.i=n-1;
+ if(P.u){M.i=(M.i+n-1)%n;se('cur')}if(P.d){M.i=(M.i+1)%n;se('cur')}
+ if(P.a){se('ok');it[M.i].f()}else if(P.b){M.back?M.back():closeM()}}
+function menuDraw(){const it=M.bld(),x=M.x||40,y=M.y||20,w=M.w||200,h=it.length*16+(M.t?20:0)+12;win(x,y,w,h);let yy=y+8;if(M.t){tx(M.t,x+10,yy,'#ff0');yy+=18}
+ it.forEach((o,i)=>tx((i==M.i?'▶':'　')+o.t,x+6,yy+i*16))}
+
+/* ===== FIELD ===== */
+function blk(x,y){for(const b of BL)if(x>b.x-4&&x<b.x+b.w+4&&y>b.y&&y<b.y+b.h)return 1;return Math.hypot(x-205,y-158)<9}
+function near(){return[{x:54,y:174,k:'shop',n:'釣具屋'},{x:160,y:174,k:'mkt',n:'魚市場'},{x:266,y:174,k:'inn',n:'宿屋'},{x:160,y:224,k:'dock',n:'船着き場'},{x:205,y:172,k:'npc',n:'はなす'}].find(t=>Math.hypot(pl.x-t.x,pl.y-t.y)<24)}
+function buy(c,fn){if(G.money<c){se('no');say('おかねが たりないよ。');return}G.money-=c;fn();checkAch(0);se('coin');save()}
+function act(k){
+ if(k=='npc'){say('釣り師「'+(Math.random()<.4?AH[G.area]:pick(NH))+'」');return}
+ if(k=='shop')openM('釣具屋',()=>[
+  {t:'エサ x10   50円',f:()=>buy(50,()=>G.bait+=10)},{t:'エサ x30  130円',f:()=>buy(130,()=>G.bait+=30)},{t:'ドリンク HP+50  80円',f:()=>buy(80,()=>G.hp=Math.min(G.hpm,G.hp+50))},
+  ...['rod','reel','line'].map(q=>({t:(q=='rod'?'竿 ':q=='reel'?'リール ':'ライン ')+(G[q]>3?GN[q][4]+'(MAX)':GN[q][G[q]]+'→'+GN[q][G[q]+1]+' '+GP[G[q]]+'円'),f:()=>G[q]>3?se('no'):buy(GP[G[q]],()=>G[q]++)})),
+  {t:'でる',f:closeM}],{x:14,y:14,w:292});
+ if(k=='mkt')openM('魚市場',()=>[{t:'ぜんぶ売る ('+G.inv.length+'匹)',f:()=>{if(!G.inv.length){se('no');say('売る魚が ないぞ。');return}const s=G.inv.reduce((a,b)=>a+b.p,0),n=G.inv.length;G.inv=[];G.money+=s;checkAch(0);se('coin');save();say(n+'匹で '+s+'円に なった！')}},{t:'でる',f:closeM}],{x:60,y:40,w:200});
+ if(k=='inn'){const ts=h=>()=>{G.time=h*60;save();say(PN[phase()]+'に なった。')};
+  openM('宿屋',()=>[{t:'ゆっくり休む (HP全回復)',f:()=>{G.hp=G.hpm;G.time=(G.time+480)%1440;save();say('ぐっすり眠った。HPが全回復した！')}},
+  {t:'ひつまぶし定食 400円',f:()=>buy(400,()=>{G.buff=6;G.hp=G.hpm;say('ひつまぶしで力がみなぎる！6匹のあいだラインが強くなる。')})},
+  {t:'朝マズメにする',f:ts(5.5)},{t:'昼にする',f:ts(12)},{t:'夕マズメにする',f:ts(17)},{t:'夜にする',f:ts(22)},{t:'でる',f:closeM}],{x:40,y:20,w:240})}
+ if(k=='dock')openM('船着き場',()=>AN.map((n,i)=>({t:(i==G.area?'▶':'')+(i==0||G.boss[i-1]?n:'？？？ (前のヌシを倒せ)'),f:()=>{if(i>0&&!G.boss[i-1]){se('no');return}G.area=i;closeM();save();say(n+' に ついた！'+AH[i])}})).concat([{t:'やめる',f:closeM}]),{x:30,y:30,w:260})}
+function mainMenu(){openM('メニュー',()=>[{t:'魚拓(ずかん)',f:()=>{closeM();sc='zukan';zk.i=0}},
+ {t:'じっせき',f:achSay},
+ {t:'ステータス',f:()=>say('竿:'+GN.rod[G.rod]+'\nリール:'+GN.reel[G.reel]+'\nライン:'+GN.line[G.line]+'\nHP '+(G.hp|0)+'/'+G.hpm+'  ヌシ '+Object.keys(G.boss).length+'/5  魚拓 '+Object.keys(G.rec).length+'/'+F.length)},
+ {t:'レクチャー',f:help},{t:'セーブ',f:()=>{save();say('セーブした！')}},{t:'BGM '+(mute?'OFF':'ON'),f:togMute},{t:'とじる',f:closeM}],{x:196,y:20,w:118})}
+function help(){const pages=[
+ '【レクチャー 1/6 目的】東海の海に棲む5匹の「ヌシ」を釣り上げるのが目的じゃ。各エリアのヌシを倒すと、次の海域への航路がひらく。最後の駿河湾の伝説を釣れば「東海の覇者」じゃ！',
+ '【レクチャー 2/6 画面の見かた】ドット絵の世界じゃ。水中の黒い魚影が魚。大きい影ほど大物、赤い目印の大きな影はヌシじゃ。画面上のバーは お金・エサ・HP・時刻。朝と夕方の「マズメ時」は大物が寄る時間帯じゃぞ。',
+ '【レクチャー 3/6 操作】十字キーか画面のボタンで移動。Aは決定とアクション、Bはキャンセル。キーボードは矢印/WASDで移動、Z・Enter・Space・JがA、X・Esc・KがB。Mキーか♪ボタンで音のON/OFF。スマホは画面のボタンで遊べる。',
+ '【レクチャー 4/6 釣りかた】水辺でAを押すとキャスト。ゲージを緑のゾーンで止めるとナイスキャストで魚が寄りやすい。水中では↑↓でタナ（深さ）を魚に合わせる。ウキが沈んで「アタリ！」が出たら すかさずAでアワセ！早すぎ・遅すぎは逃げられる。',
+ '【レクチャー 5/6 ファイト】A長押しで巻く。テンションゲージが100%で糸切れ、低すぎると針外れ。魚が「暴れている！」ときは巻くな！Bか↓でドラグを出して守れ。底に潜る魚は逆に巻いて引き離す。スタミナを削って距離0mで釣り上げじゃ。',
+ '【レクチャー 6/6 お金と道具】釣った魚は魚市場で売れる。お金で釣具屋の竿・リール・ラインを強化すると大物と戦える。エサ切れ注意。HPは宿屋で回復、ひつまぶし定食はライン強化つき。困ったらメニュー（フィールドでB）の「レクチャー」から読み直せるぞ。'];
+ let i=0;const step=()=>{if(i<pages.length)say(pages[i++],step)};step()}
+function toField(nw){sc='field';setSong('f');pl.x=160;pl.y=192;if(nw){G.time=360;save();say('師匠「東海の海にはヌシが棲む。まずは師崎の堤防でアジを釣って、釣具屋で道具をそろえろ。魚は魚市場で売れるぞ。」',help)}}
+function fieldUp(dt){
+ const dx=K.r-K.l,dy=K.d-K.u;
+ if(dx||dy){const l=Math.hypot(dx,dy),nx=cl(pl.x+dx/l*70*dt,8,312),ny=cl(pl.y+dy/l*70*dt,92,232);if(!blk(nx,pl.y))pl.x=nx;if(!blk(pl.x,ny))pl.y=ny;if(dx)pl.f=dx>0?1:-1}
+ if(P.b){se('ok');mainMenu();return}
+ if(P.a){const n=near();if(n){se('ok');act(n.k)}else if(pl.y<=106){
+  if(G.bait<=0){if(G.money<50){G.bait=5;say('師匠「エサがないのか。これを使え」(エサ+5)')}else say('エサがない！釣具屋で買おう。')}
+  else{G.bait--;G.hp=Math.max(1,G.hp-1);sc='cast';ca={t:0,st:0,v:0}}}}}
+function hud(){rc(0,0,W,15,'#000b');tx('¥'+G.money+'  エサ'+G.bait+'  HP'+(G.hp|0)+'/'+G.hpm+'  '+PN[phase()]+' '+String((G.time/60|0)).padStart(2,'0')+':'+String(G.time%60|0).padStart(2,'0'),4,2,'#fff',11);tx(AN[G.area],4,18,'#ff0',11)}
+function drawField(){
+ rc(0,0,W,88,WC[G.area]);for(let y=6;y<88;y+=12)for(let x=((y*7+T*14)%32)-32;x<W;x+=32)rc(x,y,10,2,'rgba(255,255,255,.35)');
+ const ph=phase();if(ph==3){rc(282,10,12,12,'#e8ecf5');rc(278,13,12,12,WC[G.area])}else{rc(ph==1?150:ph==0?40:268,ph==1?6:14,16,16,'#ffd54a');rc(ph==1?154:ph==0?44:272,ph==1?10:18,8,8,'#ffe9a0')}
+ g.globalAlpha=.5;for(let i=0;i<3;i++){const cx=((i*140+T*5)%380)-40;rc(cx,8+i*16,34,4,'#fff');rc(cx+8,4+i*16,20,4,'#fff')}g.globalAlpha=1;
+ rc(0,88,W,8,'#4a4f58');for(let x=6;x<W;x+=40)rc(x,84,6,10,'#2d3138');
+ rc(0,96,W,144,'#8c929c');for(let y=96;y<H;y+=24)rc(0,y,W,1,'#767c86');for(let x=0;x<W;x+=32)rc(x,96,1,144,'#767c86');
+ for(const b of BL){rc(b.x,b.y,b.w,b.h,'#e8dcc0');rc(b.x-3,b.y-6,b.w+6,14,b.c);tx(b.s,b.x+b.w/2,b.y+14,'#222',18,'center');rc(b.x+b.w/2-6,b.y+b.h-16,12,16,'#5a3a1e');rc(b.x+6,b.y+22,10,8,'#9cd');rc(b.x+b.w-16,b.y+22,10,8,'#9cd');tx(b.n,b.x+b.w/2,b.y-20,'#fff',10,'center')}
+ rc(130,226,60,14,'#6b4a2b');rc(140,216,40,10,'#c33');rc(150,210,3,6,'#eee');tx('船着き場',160,198,'#fff',10,'center');
+ man(205,160,'#2a8','#e8a',-1,0);if((T*2|0)%2)tx('！',205,128,'#ff0',12,'center');
+ man(pl.x,pl.y,'#d33','#2a6fd1',pl.f,K.l||K.r||K.u||K.d);
+ const n=near();if(n)tx('A:'+n.n,pl.x,pl.y-38,'#ff0',11,'center');else if(pl.y<=106)tx('A:つる ▲',pl.x,pl.y-38,'#ff0',11,'center');
+ hud()}
+
+/* ===== CAST ===== */
+function castUp(dt){ca.t+=dt;
+ if(ca.st==0){const r=(ca.t*1.5)%2;ca.v=r<1?r:2-r;if(P.a){ca.st=1;ca.t=0;ca.fv=ca.v;se('cast')}if(P.b){G.bait++;sc='field'}}
+ else if(ca.t>.8){se('splash');sc='under';setSong('u');initU(ca.fv)}}
+function castDraw(){drawField();win(50,160,220,64);tx('キャスト！ Aで止めろ',160,166,'#ff0',12,'center');rc(70,190,180,12,'#333');rc(70+180*.72,190,180*.2,12,'#2a2');rc(70,190,180*ca.v,12,'rgba(255,255,255,.35)');rc(68+180*ca.v,186,4,20,'#f44');tx(ca.st?'ちゃぽん…':'緑のゾーンでナイスキャスト',160,208,'#9cf',10,'center')}
+
+/* ===== UNDERWATER ===== */
+const tb=x=>206+Math.sin(x*.05)*5+Math.sin(x*.13)*2;
+function uwBack(){const gr=g.createLinearGradient(0,40,0,H);gr.addColorStop(0,WC[G.area]);gr.addColorStop(1,'#04101f');g.fillStyle=gr;g.fillRect(0,40,W,H-40);
+ rc(0,0,W,40,['#f6b28a','#9fd3ff','#f08a4b','#10183a'][phase()]);rc(250,24,70,6,'#777');rc(262,30,6,10,'#555');rc(306,30,6,10,'#555');man(286,24,'#d33','#2a6fd1',-1,0);
+ for(let x=0;x<W;x+=8)rc(x,38+Math.sin(x*.1+T*2)*1.5,8,2,'#cfeaff');
+ for(let x=0;x<W;x+=4){const y=tb(x);rc(x,y,4,H-y,'#a8914f');rc(x,y,4,2,'#cbb678')}
+ for(const r of[[40,18],[150,26],[236,20]]){rc(r[0],tb(r[0])-10,r[1],12,'#555');rc(r[0]+3,tb(r[0])-13,r[1]-8,5,'#777')}
+ for(const sx of[20,70,190,250,300])for(let j=0;j<6;j++)rc(sx+Math.sin(T*2+j*.5+sx)*3,tb(sx)-j*5-3,2,5,'#2e8b4a');
+ if(phase()!=3){g.globalAlpha=.06;for(let i=0;i<3;i++){const rx=((i*130+T*6)%380)-30;rc(rx,44,16,150,'#fff');rc(rx+22,44,8,150,'#fff')}g.globalAlpha=1}
+ for(let i=0;i<14;i++){const bx=(i*67+((i*31)%40))%320,by=232-((T*16+i*29)%180);rc(bx+Math.sin(T*2+i)*2,by,2,2,'rgba(200,230,255,.5)')}}
+function initU(v){u={bx:90+v*150,by:90,fs:[],sp:.6,t:0,msg:'',mt:0,nice:v>.72&&v<.92,cv:v,dip:0,sink:0};if(u.nice){u.msg='ナイスキャスト！';u.mt=1.5;se('ok')}}
+function roll(f,v){if(f[9])return f[3];const r=Math.pow(Math.random(),1.8)*.85+v*.15;return Math.round(f[2]+(f[3]-f[2])*r)}
+function spawn(){const ph=phase(),bm=ph%2==0?2:1;let i;
+ if(!u.fs.some(q=>q.boss)&&Math.random()<.05*bm){i=BOSS[G.area];u.msg='ヌシの気配…！';u.mt=2;se('warn')}
+ else{const ids=[];F.forEach((f,k)=>{if(f[1]==G.area&&!f[9])ids.push(k)});i=pick(ids)}
+ const f=F[i],bs=!!f[9],size=roll(f,u.cv),len=bs?cl(40+size*.5,50,170):cl(8+size*.55,10,150),dir=Math.random()<.5?1:-1;
+ u.fs.push({i,f,size,boss:bs,len,dir,x:dir>0?-len:W+len,y:40+(205-48)*f[6]+rnd(-12,12),sp:rnd(25,40)*(bs?.5:1),st:'swim',t:0,ph:rnd(0,6)})}
+function endU(m){sc='field';setSong('f');if(m)say(m)}
+function underUp(dt){u.t+=dt;u.mt-=dt;u.by=cl(u.by+(K.d-K.u)*70*dt,52,205);
+ if(P.b||u.t>60){endU('しかけを まきあげた。');return}
+ u.sp-=dt*(phase()%2==0?1.5:1)*(u.nice?1.4:1);if(u.sp<=0){if(u.fs.length<3)spawn();u.sp=rnd(1.2,3)}
+ u.dip=0;u.sink=0;let bt=null;
+ for(const q of u.fs){q.t+=dt;const dx=u.bx-q.x,dy=u.by-q.y,d=Math.hypot(dx,dy)||1;
+  if(q.st=='swim'){q.x+=q.dir*q.sp*dt;q.y+=Math.sin(q.t*2+q.ph)*6*dt;
+   if(!q.ign&&Math.abs(dy)<(q.boss?16:30)&&Math.abs(dx)<90){if(q.chk==null)q.chk=Math.random()<(q.boss?.55:.7)+(u.nice?.2:0);if(q.chk)q.st='chase';else q.ign=1}}
+  else if(q.st=='chase'){q.dir=dx>0?1:-1;q.x+=dx/d*50*dt;q.y+=dy/d*50*dt;if(d<12){q.st='nib';q.w=0;q.k=0;q.n=1+(Math.random()*3|0)}else if(d>110){q.st='swim';q.ign=1}}
+  else if(q.st=='nib'){q.w+=dt;q.x+=dx*3*dt;q.y+=dy*3*dt;const k=Math.floor(q.w/.7);if(q.w%.7<.2)u.dip=1;if(k>q.k){q.k=k;se('tick');if(k>=q.n){q.st='bite';q.w=0;u.msg='アタリ！ アワセろ！';u.mt=1;se('bite');vib(90)}}}
+  else if(q.st=='bite'){q.w+=dt;u.sink=1;bt=q;if(q.w>(q.boss?.55:.7)+(u.nice?.2:0)){q.st='flee';q.dir=-q.dir;u.msg='エサを とられた…';u.mt=1.5;se('no')}}
+  else if(q.st=='flee')q.x+=q.dir*130*dt}
+ u.fs=u.fs.filter(q=>q.x>-q.len-30&&q.x<W+q.len+30);
+ if(P.a){if(bt)startFight(bt);else{const q=u.fs.find(q=>q.st=='nib'||q.st=='chase');if(q){q.st='flee';q.dir=-q.dir;u.msg='あわせが はやい！';u.mt=1.2;se('no')}}}}
+function underDraw(){uwBack();const fy=40+(u.dip?3:0)+(u.sink?12:0);
+ g.strokeStyle='#ddd';g.lineWidth=1;g.beginPath();g.moveTo(284,20);g.lineTo(u.bx,34);g.lineTo(u.bx,u.by);g.stroke();
+ rc(u.bx-2,fy-4,4,6,'#f44');rc(u.bx-2,fy+2,4,3,'#fff');rc(u.bx-1,u.by,3,3,'#fc6');
+ for(const q of u.fs)fish(q.x,q.y,q.len,q.dir,q.boss?'#3a0d1f':'#0b2a4d',q.boss);
+ if(u.sink)tx('！',u.bx,8,'#ff0',26,'center');
+ rc(0,222,W,18,'#000b');tx('↑↓:タナ  A:アワセ  B:まきあげ   水深 '+((u.by-40)/8.2|0)+'m',4,225,'#fff',11);
+ if(u.mt>0)tx(u.msg,160,62,'#ff0',16,'center');hud()}
+
+/* ===== FIGHT ===== */
+function startFight(q){const f=q.f,ratio=q.boss?1:(q.size-f[2])/(f[3]-f[2]||1),Pw=4+f[5]*2.2*(.8+.4*ratio);
+ vib([60,40,60]);fi={f,id:q.i,size:q.size,len:q.len,boss:q.boss,ratio,P:Pw,sm:q.boss?100:28+f[5]*3,st:'calm',stT:1.5,low:0,intro:.9,tens:35,y0:q.y,clk:0};
+ fi.dist=fi.d0=q.boss?30+G.area*4:8+Math.min(q.size,150)/8;fi.stam=fi.sm;sc='fight';setSong(q.boss?'z':'x');se('hit');shake=.5}
+function setS(s,t){fi.st=s;fi.stT=t;if(s=='warn'||s=='dive'||s=='jump')se('warn');if(s=='rage')shake=.3}
+function nextSt(){const b=fi.f[7],sr=fi.stam/fi.sm;
+ if(fi.st=='warn'){setS(b==3&&Math.random()<.6?'jump':'rage',fi.boss?rnd(2,4):rnd(1.4,2.8));return}
+ if(fi.st!='calm'){setS('calm',b==4?rnd(2,3.5):rnd(1.2,2.8));return}
+ const pr=.35+.35*sr+(b==1?.2:0)-(b==4?.15:0)+(fi.boss&&sr<.5?.2:0);
+ if(Math.random()<pr){if((b==2&&Math.random()<.5)||Math.random()<.1)setS('dive',rnd(2,3.2));else setS('warn',.55)}else setS('calm',rnd(1,2.5))}
+function endFight(m){se('brk');vib(200);setSong('f');sc='field';say(m)}
+function faint(){se('brk');G.inv=G.inv.filter(()=>Math.random()<.5);G.hp=G.hpm;G.time=(G.time+360)%1440;sc='field';pl.x=266;pl.y=180;setSong('f');save();say('体力がつきて倒れてしまった…。気がつくと宿屋だった。釣果の半分を失った。')}
+function land(){const f=fi.f,id=fi.id,r=G.rec[id]||(G.rec[id]={max:0,n:0}),nw=r.n==0,rec=fi.size>r.max;r.n++;if(rec)r.max=fi.size;
+ const stars=fi.boss||fi.ratio>.85?3:fi.ratio>.6?2:1,p=Math.round(fi.size*f[4]*(1+fi.ratio));
+ G.inv.push({i:id,s:fi.size,p});G.cnt++;if(G.buff>0)G.buff--;checkAch(stars);
+ res={f,id,size:fi.size,stars,nw,rec:rec&&!nw,p,boss:fi.boss,t:0};if(fi.boss&&!G.boss[f[1]]){G.boss[f[1]]=1;res.first=1}
+ save();sc='result';setSong('f');se(fi.boss?'nu':'catch');vib(fi.boss?[60,40,60,40,120]:[40,40,60])}
+function fightUp(dt){
+ if(fi.intro>0){fi.intro-=dt;return}
+ const sr=fi.stam/fi.sm,rs=(2.4+G.reel*.9)*(.6+.4*G.hp/G.hpm),lf=1-.07*G.line-.04*G.rod-(G.buff>0?.12:0),Pw=fi.P*(fi.boss&&sr<.5?1.25:1),rl=K.a,dg=K.b||K.d,s=fi.st;
+ fi.stT-=dt;if(fi.stT<=0)nextSt();
+ let dT,dD=0;
+ if(s=='calm'||s=='warn'){dT=rl?11+Pw*.5:-26;dD=rl?-rs*(.6+.8*(1-sr)):0;if(rl)fi.stam-=2.5*dt}
+ else if(s=='dive'){dT=rl?10+Pw*.4:26+Pw*.5;dD=rl?-rs*.4:.3;fi.stam-=1.5*dt}
+ else{dT=rl?34+Pw*1.5:Pw*1.1-4;dD=rl?-rs*.1:.2;fi.stam-=(dg?5:2.2)*dt;G.hp-=(.4+Pw*.04)*dt}
+ if(dg){dT-=38;dD+=1.8}
+ if(dT>0)dT*=lf;
+ fi.tens=cl(fi.tens+dT*dt,0,100);fi.dist=Math.max(0,fi.dist+dD*dt);fi.stam=Math.max(0,fi.stam);
+ if(rl){fi.clk-=dt;if(fi.clk<=0){se('reel');fi.clk=.09}}
+ fi.low=fi.tens<4?fi.low+dt:0;
+ if(fi.tens>=100)return endFight('ラインブレイク！！ '+fi.f[0]+'に 逃げられた…。巻きすぎ・ドラグ不足に注意！');
+ if(fi.low>2.5)return endFight('針がはずれた…！ テンションをゆるめすぎないように。');
+ if(G.hp<=0)return faint();
+ if(fi.dist<=0)land()}
+function fightDraw(){
+ g.save();if(shake>0)g.translate((Math.random()-.5)*6,(Math.random()-.5)*6);
+ uwBack();const r=fi.dist/fi.d0,s=fi.st,fx=60+r*170,fy=cl(48+(fi.y0-48)*r,50,200)+((s=='rage'||s=='jump')?Math.sin(T*40)*3:0)-(s=='jump'?Math.abs(Math.sin(T*6))*30:0);
+ g.strokeStyle='#fff';g.lineWidth=1;g.beginPath();g.moveTo(284,20);g.lineTo(fx,fy);g.stroke();
+ fish(fx,fy,fi.len,-1,fi.boss?'#3a0d1f':'#0b2a4d',fi.boss);g.restore();
+ if(fi.tens>80){g.globalAlpha=.25+.2*Math.sin(T*20);rc(0,0,W,6,'#f00');rc(0,H-6,W,6,'#f00');rc(0,0,6,H,'#f00');rc(W-6,0,6,H,'#f00');g.globalAlpha=1}
+ rc(0,0,W,16,'#000b');tx('のこり '+fi.dist.toFixed(1)+'m',4,2,'#fff',11);tx('スタミナ',170,2,'#fff',10);rc(222,4,90,8,'#333');rc(222,4,90*fi.stam/fi.sm,8,'#4c4');
+ if(fi.boss)tx('ヌシ！ '+fi.f[0],160,20,'#f66',13,'center');
+ rc(16,198,288,24,'#fff');rc(18,200,284,20,'#000');rc(18,200,284*fi.tens/100,20,fi.tens>85?'#e22':fi.tens>60?'#ec2':'#3c5');rc(18+284*.85,200,2,20,'#fff');tx('テンション '+Math.round(fi.tens)+'%',160,203,'#fff',13,'center');
+ rc(0,224,W,16,'#000b');tx('A:巻く  B/↓:ドラグを出す',4,226,'#9cf',11);
+ if(fi.intro>0)tx('ヒット！',160,90,'#ff0',34,'center');
+ else if(s=='warn')tx('！！',160,70,'#ff0',40,'center');
+ else if(s=='rage')tx('暴れている！ 巻くな！ ドラグ！',160,70,'#f55',16,'center');
+ else if(s=='jump')tx('エラ洗い！ ドラグ！',160,70,'#f55',16,'center');
+ else if(s=='dive')tx('根にもぐる！ 巻け！ 根ズレ注意',160,70,'#fa3',16,'center');
+ if(!fi.intro&&fi.tens<12&&fi.st!='rage')tx('糸がゆるい！ 巻け',160,50,'#8cf',12,'center')}
+
+/* ===== RESULT / ZUKAN / TITLE ===== */
+function resUp(dt){res.t+=dt;if(res.t>.8&&P.a){sc='field';const achMsg=pendingAch.length?('じっせき かいじょ！「'+pendingAch.join('」「')+'」'):null;pendingAch=[];
+ if(res.first){const a=res.f[1];const cb=achMsg?()=>say(achMsg):null;if(a==4)say('伝説の海のぬしを釣り上げた！あなたは東海の覇者だ！ クリアおめでとう！ 魚拓コンプリートを目指そう。',cb);else say(res.f[0]+'を釣り上げた！ '+AN[a+1]+'への航路がひらいた！ 船着き場へ向かおう。',cb)}
+ else if(achMsg)say(achMsg)}}
+function resDraw(){const gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,res.boss?'#3a0d1f':'#0b1d4a');gr.addColorStop(1,'#000');g.fillStyle=gr;g.fillRect(0,0,W,H);
+ if(res.boss||res.stars==3)for(let i=0;i<20;i++)rc((i*37+T*40)%W,(i*53+T*25)%130,2,2,'#ff0');
+ fish(160,86+Math.sin(T*3)*3,Math.min(180,20+res.size*1.2),1,'hsl('+(res.id*47%360)+',45%,55%)',res.boss);
+ win(30,140,260,90);tx(res.f[0],160,146,'#ff0',16,'center');tx(res.size+'cm   '+'★'.repeat(res.stars),160,168,'#fff',16,'center');
+ tx((res.nw?'NEW! 魚拓に登録！ ':'')+(res.rec?'自己ベスト更新！ ':'')+(res.stars==3?'ランカー！':''),160,190,'#f9a',12,'center');tx('売値 '+res.p+'円',160,208,'#9cf',12,'center')}
+function zkUp(){if(P.u)zk.i=(zk.i+F.length-1)%F.length;if(P.d)zk.i=(zk.i+1)%F.length;if(P.u||P.d)se('cur');if(P.b||P.a){sc='field';se('ok')}}
+function zkDraw(){rc(0,0,W,H,'#000');win(4,4,152,232);win(160,4,156,232);tx('魚拓 '+Object.keys(G.rec).length+'/'+F.length,12,9,'#ff0');
+ const s=cl(zk.i-5,0,Math.max(0,F.length-10));for(let k=0;k<10;k++){const i=s+k;if(i>=F.length)break;const r=G.rec[i];tx((i==zk.i?'▶':'　')+String(i+1).padStart(2,'0')+' '+(r?F[i][0]:'？？？？'),8,28+k*20,r?'#fff':'#777',12)}
+ const f=F[zk.i],r=G.rec[zk.i];if(r){fish(238,44,Math.min(110,10+f[3]*.8),1,'hsl('+(zk.i*47%360)+',45%,55%)',f[9]);tx(f[0],168,70,'#ff0',14);tx('さいだい '+r.max+'cm',168,90);tx('釣った数 '+r.n,168,106);tx(AN[f[1]],168,122,'#9cf',11);wrap(f[8],140).forEach((l,i)=>tx(l,168,146+i*15,'#cde'))}
+ else{tx('まだ釣っていない',168,90,'#777');tx(AN[f[1]],168,112,'#9cf',11);tx('タナの目安: '+(f[6]<.33?'浅いところ':f[6]<.66?'中くらい':'深いところ・底'),168,130,'#cde',11);if(f[9])tx('ヌシ！ マズメ時に気配が強い',168,148,'#f9a',11);}tx('B:もどる',168,218,'#888',10)}
+function titleUp(){if(P.a&&!M){aInit();setSong('f');if(hasSave)openM('',()=>[{t:'つづきから',f:()=>{load();closeM();toField()}},{t:'はじめから',f:()=>{G=def();save();hasSave=true;closeM();toField(true)}}],{x:100,y:140,w:120});else{G=def();toField(true)}}}
+function titleDraw(){const gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,'#0b1d4a');gr.addColorStop(1,'#2f7fc0');g.fillStyle=gr;g.fillRect(0,0,W,H);
+ for(let y=120;y<H;y+=10)for(let x=((y*5+T*20)%40)-40;x<W;x+=40)rc(x,y,14,2,'rgba(255,255,255,.35)');
+ tx('海のぬし釣り',162,54,'#000',34,'center');tx('海のぬし釣り',160,52,'#fff',34,'center');tx('〜東海の覇者〜',160,98,'#ffd54a',16,'center');
+ fish(160+Math.sin(T)*70,175,60,Math.cos(T)>0?1:-1,'#0b2a4d');
+ if(!M&&(T*2|0)%2)tx('A / Enter でスタート',160,206,'#fff',12,'center');tx('♪音が出ます (Mでミュート)',160,224,'#9cf',10,'center')}
+
+/* ===== MAIN LOOP ===== */
+function tint(){if(sc=='title'||sc=='result'||sc=='zukan')return;const c=['rgba(255,170,130,.16)',null,'rgba(255,110,50,.2)','rgba(0,10,70,.42)'][phase()];if(c)rc(0,0,W,H,c)}
+const UP={title:titleUp,field:fieldUp,cast:castUp,under:underUp,fight:fightUp,result:resUp,zukan:zkUp},DR={title:titleDraw,field:drawField,cast:castDraw,under:underDraw,fight:fightDraw,result:resDraw,zukan:zkDraw};
+let last=performance.now();
+function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;T+=dt;shake=Math.max(0,shake-dt);
+ if(sc!='title')G.time=(G.time+dt*2)%1440;
+ if(Msg)msgUp();else if(M)menuUp();else UP[sc](dt);
+ P={};g.save();DR[sc]();tint();g.restore();if(M)menuDraw();if(Msg)msgDraw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+</script></body></html>
