@@ -277,7 +277,7 @@ function endFight(m){se('brk');vib(200);setView(false);setSong('f');sc='field';s
 function faint(){se('brk');G.inv=G.inv.filter(()=>Math.random()<.5);G.hp=G.hpm;G.time=(G.time+360)%1440;setView(false);sc='field';pl.x=266;pl.y=180;setSong('f');save();say('体力がつきて倒れてしまった…。気がつくと宿屋だった。釣果の半分を失った。')}
 function land(){const f=fi.f,id=fi.id,r=G.rec[id]||(G.rec[id]={max:0,n:0}),nw=r.n==0,rec=fi.size>r.max;r.n++;if(rec)r.max=fi.size;
  const stars=fi.boss||fi.ratio>.85?3:fi.ratio>.6?2:1,p=Math.round(fi.size*f[4]*(1+fi.ratio));
- G.inv.push({i:id,s:fi.size,p});G.cnt++;if(G.buff>0)G.buff--;checkAch(stars);
+ G.inv.push({i:id,s:fi.size,p});G.cnt++;if(G.buff>0)G.buff--;checkAch(stars);loadPhoto(id);
  res={f,id,size:fi.size,stars,nw,rec:rec&&!nw,p,boss:fi.boss,t:0};if(fi.boss&&!G.boss[f[1]]){G.boss[f[1]]=1;res.first=1}
  save();setView(false);sc='result';setSong('f');se(fi.boss?'nu':'catch');vib(fi.boss?[60,40,60,40,120]:[40,40,60])}
 function fightUp(dt){
@@ -347,20 +347,77 @@ function fightDraw(){
  if(!fi.intro&&fi.tens<12&&fi.st!='rage')tx('糸がゆるい！ 巻け',160,50,'#8cf',12,'center');
  g.restore()}
 
+
+const WIKI=['アジ','イワシ','マハゼ','カサゴ','メバル','クロダイ','オニカサゴ','スズキ (魚)','マゴチ','キビレ','アオリイカ','マダコ','オオニベ','マダイ','ブリ','サワラ','ヒラメ','フグ','マダイ','ヒラメ','カンパチ','シイラ','オオニベ','ヒラメ','キンメダイ','タチウオ','アカムツ','ラブカ','リュウグウノツカイ'];
+const INFO=[
+{sci:'Trachurus japonicus',feat:'側線にゼイゴ（トゲ状の鱗）がある。群れで回遊する青魚。',hab:'沿岸の表層〜中層',sea:'初夏〜夏',taste:'刺身・フライ・なめろう・干物',tip:'サビキ仕掛けでコマセに寄せて釣る'},
+{sci:'Sardinops melanostictus',feat:'背は青緑、腹は銀白色。大群で沿岸を回遊する。',hab:'沿岸の表層',sea:'秋（脂がのる）',taste:'刺身・煮付け・オイルサーディン',tip:'小さなサビキ。群れに当たれば数釣り'},
+{sci:'Acanthogobius flavimanus',feat:'砂底に腹をつけて暮らす。秋に大きく育つ。',hab:'河口・干潟の砂底',sea:'秋',taste:'天ぷら・唐揚げ・甘露煮',tip:'チョイ投げで底をゆっくりさぐる'},
+{sci:'Sebastiscus marmoratus',feat:'岩陰に潜む根魚。背ビレのトゲに注意。',hab:'岩礁・堤防の際の底',sea:'冬〜春',taste:'味噌汁・煮付け・唐揚げ',tip:'ブラクリや穴釣りで足元を狙う'},
+{sci:'Sebastes inermis',feat:'大きな目が特徴。群れで中層を漂う根魚。',hab:'岩礁域の中層〜底',sea:'冬〜春',taste:'煮付け・刺身・塩焼き',tip:'夕方〜夜にメバリング（小型ルアー）'},
+{sci:'Acanthopagrus schlegelii',feat:'銀色の体に黒い縦じま。警戒心が強く長生きする。',hab:'河口・堤防・岩礁',sea:'春と秋',taste:'刺身・洗い・鯛めし風',tip:'フカセ釣りや落とし込み。エサ取り名人'},
+{sci:'Scorpaenopsis cirrosa',feat:'ヌシ級の巨大なオニカサゴ。頭のトゲに毒があるので触らない。',hab:'岩礁の底',sea:'冬',taste:'鍋・味噌汁（高級魚）',tip:'根がかり覚悟で岩場の底を狙う'},
+{sci:'Lateolabrax japonicus',feat:'川と海を行き来する出世魚（セイゴ→フッコ→スズキ）。',hab:'河口・港湾・磯',sea:'夏',taste:'刺身・洗い・ムニエル',tip:'ルアー（シーバス）や泳がせ釣り'},
+{sci:'Platycephalus indicus',feat:'平たい頭で砂に潜み、目だけ出して獲物を待つ。',hab:'砂底',sea:'夏',taste:'薄造り・刺身（高級）',tip:'ルアーやエサでボトムをずる引き'},
+{sci:'Acanthopagrus latus',feat:'ヒレが黄色いチヌの仲間。汽水域を好む。',hab:'河口・干潟',sea:'夏〜秋',taste:'刺身・塩焼き',tip:'チヌ釣りの外道に。底付近を狙う'},
+{sci:'Sepioteuthis lessoniana',feat:'大きなヒレを持つイカの王様。体の色を自在に変える。',hab:'沿岸の藻場・堤防',sea:'春と秋',taste:'刺身（甘い）・天ぷら',tip:'エギング：しゃくってフォールで抱かせる'},
+{sci:'Octopus sinensis',feat:'8本の足と吸盤。岩の隙間やタコツボに潜む。',hab:'岩礁・砂地の底',sea:'夏',taste:'たこ焼き・刺身・たこ飯',tip:'タコエギやテンヤを底で動かす'},
+{sci:'Nibea japonica',feat:'ヌシ級の巨大個体。ニベ科で最大級に育つ。',hab:'河口・サーフの深み',sea:'冬〜春',taste:'刺身・フライ',tip:'サーフから大遠投して底を狙う'},
+{sci:'Pagrus major',feat:'桜色の体が美しい「魚の王様」。鳴門骨という骨のコブを持つ。',hab:'岩礁域の底付近',sea:'春（桜鯛）と秋',taste:'刺身・鯛めし・兜煮',tip:'タイラバや一つテンヤで底付近'},
+{sci:'Seriola quinqueradiata',feat:'ブリの若魚（ワカシ→イナダ→ワラサ→ブリの出世魚）。',hab:'沿岸〜沖の中層',sea:'秋',taste:'刺身・しゃぶしゃぶ',tip:'ジギングや泳がせ。強烈な引き'},
+{sci:'Scomberomorus niphonius',feat:'細長い体と鋭い歯。高速で泳ぐ回遊魚。',hab:'表層〜中層',sea:'春と秋',taste:'西京焼き・刺身',tip:'ルアーの高速巻き。リーダーを切られやすい'},
+{sci:'Paralichthys olivaceus',feat:'体の左側に目が集まる。砂に潜んで上だけ見ている。',hab:'砂底',sea:'冬',taste:'刺身・エンガワ・ムニエル',tip:'泳がせ釣りやルアーでボトム'},
+{sci:'Takifugu rubripes',feat:'膨らむ体が特徴。毒があるので調理には免許が必要。',hab:'砂地・岩礁の底',sea:'冬',taste:'てっさ・てっちり（専門店で）',tip:'カットウ釣り。調理は専門店へ'},
+{sci:'Pagrus major',feat:'ヌシ級の巨大なマダイ。伊勢湾の主。',hab:'岩礁域の底付近',sea:'春と秋',taste:'刺身・鯛めし・兜煮',tip:'タイラバや一つテンヤで底付近'},
+{sci:'Paralichthys olivaceus',feat:'「座布団」と呼ばれる特大サイズのヒラメ。',hab:'砂底',sea:'冬',taste:'刺身・エンガワ',tip:'泳がせ釣りやルアーでボトム'},
+{sci:'Seriola dumerili',feat:'カンパチの若魚。額の「八」の字模様が特徴。',hab:'沿岸の岩礁・漁礁',sea:'夏〜秋',taste:'刺身・漬け',tip:'ジギング。群れで一気に当たる'},
+{sci:'Coryphaena hippurus',feat:'オスは額が張り出す。青緑に輝く外洋のハンター。',hab:'外洋の表層・流れ藻',sea:'夏',taste:'フライ・ムニエル・刺身',tip:'流れ藻や浮き物の周りをルアーで'},
+{sci:'Nibea japonica',feat:'サーフの大物。1mを超えることもある大型魚。',hab:'河口・サーフ',sea:'冬〜春',taste:'刺身・フライ',tip:'大遠投で沖の深みを狙う'},
+{sci:'Paralichthys olivaceus',feat:'遠州灘の主。1m級の座布団ヒラメ。',hab:'砂底',sea:'冬',taste:'刺身・エンガワ',tip:'泳がせ釣りやルアーでボトム'},
+{sci:'Beryx splendens',feat:'金色に光る大きな目。深海の高級魚。',hab:'水深200〜800m',sea:'冬',taste:'煮付け・刺身',tip:'深海釣り。重いオモリで一気に落とす'},
+{sci:'Trichiurus lepturus',feat:'刀のような銀色の体。頭を上にして立ち泳ぎする。',hab:'中層〜底',sea:'夏〜秋',taste:'刺身・塩焼き・天ぷら',tip:'夜のウキ釣りやワインド（ルアー）'},
+{sci:'Doederleinia berycoides',feat:'別名ノドグロ。口の中が黒い。脂ののった深海の高級魚。',hab:'水深100〜600m',sea:'秋〜冬',taste:'刺身・煮付け・寿司',tip:'深場をスロージギングやエサ釣り'},
+{sci:'Chlamydoselachus anguineus',feat:'ウナギ型の体と6対のエラを持つ「生きた化石」ラブカ。',hab:'水深200〜1000m',sea:'―（非常に珍しい）',taste:'食用にはしない（観察対象）',tip:'駿河湾の深海でまれに揚がる'},
+{sci:'Regalecus glesne',feat:'銀色のリボン状の体に赤い背ビレ。「地震魚」の伝説も。',hab:'深海〜中層',sea:'―（伝説級）',taste:'食用にはしない',tip:'打ち上げや定置網でまれに見つかる幻の魚'}];
+const imgC={};
+function loadPhoto(id){if(imgC[id]||typeof fetch=='undefined'||typeof Image=='undefined')return;const e=imgC[id]={ok:0};const im=new Image();im.crossOrigin='anonymous';e.im=im;
+ fetch('https://ja.wikipedia.org/w/api.php?action=query&prop=pageimages&format=json&pithumbsize=640&redirects=1&origin=*&titles='+encodeURIComponent(WIKI[id])).then(r=>r.json()).then(j=>{try{const ps=j.query.pages;for(const k in ps)if(ps[k].thumbnail){im.onload=()=>{e.ok=1};im.src=ps[k].thumbnail.source}}catch(_){}}).catch(()=>{})}
+function drawPhoto(id,x,y,w,h){const e=imgC[id];if(!e||!e.ok)return false;const im=e.im,ir=im.width/im.height,br=w/h;let sw,sh,sx,sy;if(ir>br){sh=im.height;sw=sh*br;sx=(im.width-sw)/2;sy=0}else{sw=im.width;sh=sw/br;sx=0;sy=(im.height-sh)/2}try{g.drawImage(im,sx,sy,sw,sh,x,y,w,h);return true}catch(_){return false}}
+let infoId=0,infoFrom='field',infoPage=0;
+function openInfo(id,from){infoId=id;infoFrom=from;infoPage=0;sc='info';loadPhoto(id)}
+function infoLines(){const f=F[infoId],n=INFO[infoId],r=G.rec[infoId],L=[];
+ L.push('学名: '+n.sci);L.push('生息地: '+n.hab);L.push('旬: '+n.sea);
+ L.push('【特徴】');wrap(n.feat,272).forEach(x=>L.push(x));
+ L.push('【味・食べ方】');wrap(n.taste,272).forEach(x=>L.push(x));
+ L.push('【釣り方のコツ】');wrap(n.tip,272).forEach(x=>L.push(x));
+ L.push('【豆知識】');wrap(f[8],272).forEach(x=>L.push(x));
+ if(r)L.push('自分の記録: 最大'+r.max+'cm / '+r.n+'匹');return L}
+function infoUp(){const pages=Math.ceil(infoLines().length/6);if((P.a||P.d)&&infoPage<pages-1){infoPage++;se('cur')}if(P.b){se('ok');sc=infoFrom=='zukan'?'zukan':'field'}}
+function infoDraw(){rc(0,0,W,H,'#0a1420');win(6,6,308,228);const f=F[infoId],r=G.rec[infoId];
+ tx(f[0],16,12,'#ff0',16);if(r)tx('最大 '+r.max+'cm',170,16,'#9cf',11);tx(AN[f[1]],16,32,'#8ab',10);
+ rc(84,42,152,86,'#123');const got=drawPhoto(infoId,86,44,148,82);
+ if(!got){cineFish(160,86,Math.min(120,24+f[3]),1,f[9],false,SH[infoId]);tx('写真よみこみ中…',160,114,'#9ab',9,'center')}
+ else tx('実物の写真（Wikipedia）',160,131,'#778',8,'center');
+ const L=infoLines(),pages=Math.max(1,Math.ceil(L.length/6));
+ L.slice(infoPage*6,infoPage*6+6).forEach((x,i)=>tx(x,16,146+i*12,'#fff',11));
+ tx('A: つぎのページ　B: もどる　'+(infoPage+1)+'/'+pages,16,222,'#888',9)}
+
 /* ===== RESULT / ZUKAN / TITLE ===== */
-function resUp(dt){res.t+=dt;if(res.t>.8&&P.a){sc='field';const achMsg=pendingAch.length?('じっせき かいじょ！「'+pendingAch.join('」「')+'」'):null;pendingAch=[];
+function resUp(dt){res.t+=dt;if(P.b&&res.t>.5){openInfo(res.id,'result');return}if(res.t>.8&&P.a){sc='field';const achMsg=pendingAch.length?('じっせき かいじょ！「'+pendingAch.join('」「')+'」'):null;pendingAch=[];
  if(res.first){const a=res.f[1];const cb=achMsg?()=>say(achMsg):null;if(a==4)say('伝説の海のぬしを釣り上げた！あなたは東海の覇者だ！ クリアおめでとう！ 魚拓コンプリートを目指そう。',cb);else say(res.f[0]+'を釣り上げた！ '+AN[a+1]+'への航路がひらいた！ 船着き場へ向かおう。',cb)}
  else if(achMsg)say(achMsg)}}
 function resDraw(){const gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,res.boss?'#3a0d1f':'#0b1d4a');gr.addColorStop(1,'#000');g.fillStyle=gr;g.fillRect(0,0,W,H);
  if(res.boss||res.stars==3)for(let i=0;i<20;i++)rc((i*37+T*40)%W,(i*53+T*25)%130,2,2,'#ff0');
- fish(160,86+Math.sin(T*3)*3,Math.min(180,20+res.size*1.2),1,'hsl('+(res.id*47%360)+',45%,55%)',res.boss,SH[res.id]);
- win(30,140,260,90);tx(res.f[0],160,146,'#ff0',16,'center');tx(res.size+'cm   '+'★'.repeat(res.stars),160,168,'#fff',16,'center');
- tx((res.nw?'NEW! 魚拓に登録！ ':'')+(res.rec?'自己ベスト更新！ ':'')+(res.stars==3?'ランカー！':''),160,190,'#f9a',12,'center');tx('売値 '+res.p+'円',160,208,'#9cf',12,'center')}
-function zkUp(){if(P.u)zk.i=(zk.i+F.length-1)%F.length;if(P.d)zk.i=(zk.i+1)%F.length;if(P.u||P.d)se('cur');if(P.b||P.a){sc='field';se('ok')}}
+ rc(93,12,134,76,'#123');const got=drawPhoto(res.id,95,14,130,72);
+ if(!got)fish(160,52+Math.sin(T*3)*3,Math.min(120,20+res.size*1.2),1,'hsl('+(res.id*47%360)+',45%,55%)',res.boss,SH[res.id]);
+ else tx('実物の写真（Wikipedia）',160,90,'#9ab',8,'center');
+ win(30,104,260,126);tx(res.f[0],160,110,'#ff0',16,'center');tx(res.size+'cm   '+'★'.repeat(res.stars),160,132,'#fff',16,'center');
+ tx((res.nw?'NEW! 魚拓に登録！ ':'')+(res.rec?'自己ベスト更新！ ':'')+(res.stars==3?'ランカー！':''),160,156,'#f9a',12,'center');tx('売値 '+res.p+'円',160,176,'#9cf',12,'center');tx('B: くわしく見る（写真と解説）',160,198,'#ff0',11,'center');tx('A: つぎへ',160,214,'#888',9,'center')}
+function zkUp(){if(P.u)zk.i=(zk.i+F.length-1)%F.length;if(P.d)zk.i=(zk.i+1)%F.length;if(P.u||P.d)se('cur');if(P.b){sc='field';se('ok')}else if(P.a&&G.rec[zk.i]){openInfo(zk.i,'zukan');se('ok')}}
 function zkDraw(){rc(0,0,W,H,'#000');win(4,4,152,232);win(160,4,156,232);tx('魚拓 '+Object.keys(G.rec).length+'/'+F.length,12,9,'#ff0');
  const s=cl(zk.i-5,0,Math.max(0,F.length-10));for(let k=0;k<10;k++){const i=s+k;if(i>=F.length)break;const r=G.rec[i];tx((i==zk.i?'▶':'　')+String(i+1).padStart(2,'0')+' '+(r?F[i][0]:'？？？？'),8,28+k*20,r?'#fff':'#777',12)}
  const f=F[zk.i],r=G.rec[zk.i];if(r){fish(238,44,Math.min(110,10+f[3]*.8),1,'hsl('+(zk.i*47%360)+',45%,55%)',f[9],SH[zk.i]);tx(f[0],168,70,'#ff0',14);tx('さいだい '+r.max+'cm',168,90);tx('釣った数 '+r.n,168,106);tx(AN[f[1]],168,122,'#9cf',11);wrap(f[8],140).forEach((l,i)=>tx(l,168,146+i*15,'#cde'))}
- else{tx('まだ釣っていない',168,90,'#777');tx(AN[f[1]],168,112,'#9cf',11);tx('タナの目安: '+(f[6]<.33?'浅いところ':f[6]<.66?'中くらい':'深いところ・底'),168,130,'#cde',11);if(f[9])tx('ヌシ！ マズメ時に気配が強い',168,148,'#f9a',11);}tx('B:もどる',168,218,'#888',10)}
+ else{tx('まだ釣っていない',168,90,'#777');tx(AN[f[1]],168,112,'#9cf',11);tx('タナの目安: '+(f[6]<.33?'浅いところ':f[6]<.66?'中くらい':'深いところ・底'),168,130,'#cde',11);if(f[9])tx('ヌシ！ マズメ時に気配が強い',168,148,'#f9a',11);}tx('A:くわしく B:もどる',168,218,'#888',10)}
 function titleUp(){if(P.a&&!M){aInit();setSong('f');if(hasSave)openM('',()=>[{t:'つづきから',f:()=>{load();closeM();toField()}},{t:'はじめから',f:()=>{G=def();save();hasSave=true;closeM();toField(true)}}],{x:100,y:140,w:120});else{G=def();toField(true)}}}
 function titleDraw(){const gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,'#0b1d4a');gr.addColorStop(1,'#2f7fc0');g.fillStyle=gr;g.fillRect(0,0,W,H);
  for(let y=120;y<H;y+=10)for(let x=((y*5+T*20)%40)-40;x<W;x+=40)rc(x,y,14,2,'rgba(255,255,255,.35)');
@@ -370,7 +427,7 @@ function titleDraw(){const gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,
 
 /* ===== MAIN LOOP ===== */
 function tint(){if(sc=='title'||sc=='result'||sc=='zukan'||sc=='fight')return;const c=['rgba(255,170,130,.16)',null,'rgba(255,110,50,.2)','rgba(0,10,70,.42)'][phase()];if(c)rc(0,0,W,H,c)}
-const UP={title:titleUp,field:fieldUp,cast:castUp,under:underUp,fight:fightUp,result:resUp,zukan:zkUp},DR={title:titleDraw,field:drawField,cast:castDraw,under:underDraw,fight:fightDraw,result:resDraw,zukan:zkDraw};
+const UP={title:titleUp,field:fieldUp,cast:castUp,under:underUp,fight:fightUp,result:resUp,zukan:zkUp,info:infoUp},DR={title:titleDraw,field:drawField,cast:castDraw,under:underDraw,fight:fightDraw,result:resDraw,zukan:zkDraw,info:infoDraw};
 let last=performance.now();
 function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;T+=dt;shake=Math.max(0,shake-dt);
  if(sc!='title')G.time=(G.time+dt*2)%1440;
