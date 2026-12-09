@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>家族共有アプリ｜冷蔵庫・こんだて・インビザライン・レシート</title>
 <meta name="theme-color" content="#2f9e44">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.svg">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 :root{
@@ -3682,6 +3684,14 @@ function catStep(){
   }
   showAuth('');
 })();
+</script>
+<script>
+// PWA: Service Worker 登録（オフライン対応・ホーム画面追加）
+if('serviceWorker' in navigator){
+  window.addEventListener('load', function(){
+    navigator.serviceWorker.register('sw.js').catch(function(e){ console.warn('SW registration failed', e); });
+  });
+}
 </script>
 </body>
 </html>
