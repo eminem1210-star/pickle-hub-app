@@ -3870,9 +3870,15 @@ function evTimeStr(ev){
   return hm(s) + (e && dstr(e)===dstr(s) ? '〜'+hm(e) : '');
 }
 function evCard(ev, showDate){
+  if(showDate){
+    return '<div style="border-top:1px solid var(--line);padding:10px 0;display:flex;gap:12px;align-items:flex-start">'
+      + '<span class="sub" style="white-space:nowrap;min-width:92px">'+fmtDate(evDateStr(ev))+'<br>'+evTimeStr(ev)+'</span>'
+      + '<span><b style="font-size:1.1rem">'+esc(ev.title)+'</b>'
+      + (ev.location ? '<br><span class="sub">📍 '+esc(ev.location)+'</span>' : '') + '</span></div>';
+  }
   return '<div class="evrow" style="border-top:1px solid var(--line);padding:10px 0;cursor:pointer" onclick="this.classList.toggle(\'open\')">'
     + '<b style="font-size:1.1rem">'+esc(ev.title)+'</b>'
-    + '<div class="evdetail sub" style="margin-top:4px">🕐 '+(showDate ? fmtDate(evDateStr(ev))+' ' : '')+evTimeStr(ev)
+    + '<div class="evdetail sub" style="margin-top:4px">🕐 '+evTimeStr(ev)
     + (ev.location ? '<br>📍 '+esc(ev.location) : '') + '</div></div>';
 }
 function calShiftMonth(n){
