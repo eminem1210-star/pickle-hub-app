@@ -4,7 +4,7 @@
 //  - ページ遷移（HTML）はネットワーク優先。失敗したらキャッシュ、それも無ければ offline.html
 //  - 同一オリジンの静的ファイルはキャッシュ優先＋裏で更新（stale-while-revalidate）
 //  - Supabase など他オリジンへのリクエストには一切介入しない（キャッシュしない）
-const CACHE_VERSION = 'v2';
+const CACHE_VERSION = 'v3';
 const CACHE_NAME = 'family-app-' + CACHE_VERSION;
 
 const PRECACHE_URLS = [
