@@ -3705,6 +3705,7 @@ function catStep(){
 let BABY = null;           // {due_date, lmp_date, baby_name, updated_by}
 let babyTablesReady = false;
 let babyForm = null;       // 設定フォームの下書き（再描画で消えないよう保持）
+let babyEditing = false;   // 出産予定日の変更フォームを開いているか
 
 // 週ごとの赤ちゃんの大きさ目安（果物・野菜たとえ／身長・体重の目安）
 const BABY_SIZE = [
@@ -3809,9 +3810,17 @@ function viewBaby(){
   if(!babyTablesReady){
     h += '<div class="box"><b>⚠️ 家族共有の準備中</b><p class="sub">いまはこの端末だけに保存されます。家族みんなで同じ表示にするには、Supabaseで pregnancy-tables.sql を1回実行してください。</p></div>';
   }
-  // 設定フォーム（現在情報の下）
+  // 設定フォーム（現在情報の下）。設定済みのときは、出産予定日が変わった場合だけ変更できるよう折りたたむ
+  if(g && !babyEditing){
+    h += '<div class="box"><b>⚙️ 設定</b>'
+      + '<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding:7px 0"><span>出産予定日</span><span><b>'+fmtDate(g.due)+'</b></span></div>'
+      + '<div class="row" style="margin-top:8px"><button class="g" onclick="babyEditing=true;draw()">出産予定日を変更する</button></div>'
+      + (BABY && BABY.updated_by ? '<p class="sub">最後に設定した人：'+esc(BABY.updated_by)+'</p>' : '')
+      + '</div>';
+    return h;
+  }
   if(!babyForm){ const cg = babyGestation(); babyForm = {due:(BABY&&BABY.due_date)||'', weeks: cg?cg.weeks:'', wdays: cg?cg.wdays:'', name:(BABY&&BABY.baby_name)||''}; }
-  h += '<div class="box"><b>⚙️ 設定</b>'
+  h += '<div class="box"><b>⚙️ '+(g?'出産予定日の変更':'設定')+'</b>'
     + '<label class="sub">出産予定日（病院で言われた日）</label>'
     + '<input type="date" id="babyDue" value="'+esc(babyForm.due)+'" onchange="babyDueEdited(this)" style="width:100%">'
     + '<label class="sub">または 現在の妊娠週数（今日時点で何週何日か）</label>'
@@ -3820,21 +3829,10 @@ function viewBaby(){
     + '<label class="sub">赤ちゃんの呼び名（任意）</label>'
     + '<input type="text" id="babyName" value="'+esc(babyForm.name)+'" placeholder="例：ベビちゃん" oninput="babyForm.name=this.value" style="width:100%">'
     + '<div class="row" style="margin-top:10px;gap:8px"><button onclick="saveBaby()">保存する</button>'
-    + (BABY ? '<button class="g" onclick="resetBaby()">設定を消す</button>' : '') + '</div>'
+    + (g ? '<button class="g" onclick="babyEditing=false;babyForm=null;draw()">キャンセル</button>' : '') + '</div>'
     + (BABY && BABY.updated_by ? '<p class="sub">最後に設定した人：'+esc(BABY.updated_by)+'</p>' : '')
     + '</div>';
   return h;
-}
-async function resetBaby(){
-  if(!confirm('トツキトウカの設定（出産予定日など）を消しますか？')) return;
-  BABY = null; babyForm = null;
-  try{ localStorage.removeItem('fam_baby_'+HID); }catch(e){}
-  if(babyTablesReady){
-    const {error} = await sb.from('fam_pregnancy').delete().eq('household_id', HID);
-    if(error){ console.error(error); toast('家族共有側の削除に失敗しました'); }
-  }
-  toast('消しました');
-  draw();
 }
 function babyDueEdited(el){
   babyForm.due = el.value;
@@ -3868,6 +3866,7 @@ async function saveBaby(){
       {onConflict: 'household_id'});
     if(error){ console.error(error); toast('家族共有への保存に失敗しました（この端末には保存済み）'); draw(); return; }
   }
+  babyEditing = false;
   toast('保存しました');
   draw();
 }
