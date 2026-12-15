@@ -434,7 +434,7 @@ async function doCreateFamily(){
 async function loadAll(){
   const since7 = dstr(addDays(new Date(), -6));
   const since31 = dstr(addDays(new Date(), -30));
-  const [m,i,f,mo,b,mg,en,ivs,ivh,ck,dl,dt,dp,nt,dy,gs,pg] = await Promise.all([
+  const [m,i,f,mo,b,mg,en,ivs,ivh,ck,dl,dt,dp,nt,dy,gs,pg,fe] = await Promise.all([
     sb.from('fam_members').select('*').eq('household_id', HID).order('created_at'),
     sb.from('fam_items').select('*').eq('household_id', HID).order('updated_at', {ascending:false}),
     sb.from('fam_foods').select('*').eq('household_id', HID).order('expiry_on'),
@@ -452,6 +452,7 @@ async function loadAll(){
     sb.from('fam_diary').select('*').eq('household_id', HID).order('diary_date', {ascending:false}).order('created_at', {ascending:false}),
     sb.from('fam_game_scores').select('*').eq('household_id', HID).order('created_at', {ascending:false}).limit(500),
     sb.from('fam_pregnancy').select('*').eq('household_id', HID).maybeSingle(),
+    sb.from('fam_events').select('*').eq('household_id', HID).order('start_at'),
   ]);
   // 1つのテーブルが読めなくても他の画面まで真っ白にしないよう、テーブルごとに取り込む
   const failed = [];
@@ -480,6 +481,7 @@ async function loadAll(){
   if(!pg.error){ babyTablesReady = true; if(pg.data) BABY = pg.data; }
   else { console.error(pg.error); babyTablesReady = false; }
   if(!BABY) BABY = babyLocalLoad();
+  if(!fe.error){ FAMEVENTS = fe.data || []; famEventsReady = true; } else { console.error(fe.error); FAMEVENTS = []; famEventsReady = false; }
   if(invPhotosFor && invPhotosFor !== HID){ INVPHOTOS = []; invPhotosFor = ''; }
   if(failed.length) toast('一部の読み込みに失敗しました（'+failed.join('・')+'）。時間をおいて開き直してください');
   if(!brushMember && MEMBERS.length) brushMember = MEMBERS[0].id;
@@ -3845,19 +3847,75 @@ function babyEventsHtml(g){
   return h;
 }
 // ============================================================
-// カレンダー（Googleカレンダー連携）
-// 家族のGoogleカレンダーを埋め込み表示する。
-// 表示できるのは、そのカレンダーへのアクセス権があるGoogleアカウントで
-// ログインしている人だけ（共有されていない人には予定が見えない）。
+// カレンダー（Googleカレンダーから同期した予定を家族で見る）
+// 予定はMuseがGoogleカレンダーから fam_events へ同期する。
+// 家族はGoogleアカウントの共有なしで見られる。
 // ============================================================
-const GCAL_ID = 'eminem1210@gmail.com';
+let FAMEVENTS = [];
+let famEventsReady = false;
+let calMonth = null;   // 表示中の月 'YYYY-MM'
+let calSel = '';       // 選択中の日 'YYYY-MM-DD'
+function evDateStr(ev){
+  const d = new Date(ev.start_at);
+  return dstr(d);
+}
+function evTimeStr(ev){
+  if(ev.all_day) return '終日';
+  const s = new Date(ev.start_at), e = ev.end_at ? new Date(ev.end_at) : null;
+  const hm = x => pad(x.getHours())+':'+pad(x.getMinutes());
+  return hm(s) + (e && dstr(e)===dstr(s) ? '〜'+hm(e) : '');
+}
+function evCard(ev){
+  return '<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding:8px 0;align-items:flex-start">'
+    + '<span><b style="font-size:1.05rem">'+esc(ev.title)+'</b>'
+    + (ev.location ? '<br><span class="sub">📍 '+esc(ev.location)+'</span>' : '') + '</span>'
+    + '<span class="sub" style="white-space:nowrap;margin-left:10px">'+evTimeStr(ev)+'</span></div>';
+}
+function calShiftMonth(n){
+  const [y,m] = calMonth.split('-').map(Number);
+  const d = new Date(y, m-1+n, 1);
+  calMonth = d.getFullYear()+'-'+pad(d.getMonth()+1);
+  draw();
+}
+function calSelectDay(ds){ calSel = ds; draw(); }
 function viewGcal(){
-  const src = 'https://calendar.google.com/calendar/embed?src=' + encodeURIComponent(GCAL_ID)
-    + '&ctz=Asia%2FTokyo&mode=MONTH&showTitle=0&showPrint=0&showCalendars=0&showTz=0&wkst=1';
-  return '<h2 style="margin:10px 0 2px">📅 カレンダー</h2><p class="sub">Googleカレンダーと連携しています</p>'
-    + '<div class="box" style="padding:6px"><iframe src="'+src+'" style="border:0;width:100%;height:70vh;min-height:480px" frameborder="0" scrolling="no"></iframe></div>'
-    + '<div class="row" style="margin-top:8px"><button onclick="window.open(\'https://calendar.google.com/calendar/r\',\'_blank\')">Googleカレンダーを開く（予定の追加・編集）</button></div>'
-    + '<p class="sub">予定が見えない場合は、その端末のGoogleアカウントにカレンダーが共有されていない可能性があります。共有したい家族のGmailアドレスを教えてもらえれば、こちらで共有設定もできます。</p>';
+  const today = todayStr();
+  if(!calMonth) calMonth = today.slice(0,7);
+  if(!calSel) calSel = today;
+  const [y,m] = calMonth.split('-').map(Number);
+  const first = new Date(y, m-1, 1);
+  const startOffset = first.getDay(); // 日曜始まり
+  const daysInMonth = new Date(y, m, 0).getDate();
+  const byDay = {};
+  FAMEVENTS.forEach(ev=>{ const k = evDateStr(ev); (byDay[k] = byDay[k]||[]).push(ev); });
+  let cells = '';
+  for(let i=0;i<startOffset;i++) cells += '<div></div>';
+  for(let d=1; d<=daysInMonth; d++){
+    const ds = y+'-'+pad(m)+'-'+pad(d);
+    const has = (byDay[ds]||[]).length;
+    const dow = new Date(y,m-1,d).getDay();
+    cells += '<div onclick="calSelectDay(\''+ds+'\')" style="text-align:center;padding:7px 0;border-radius:10px;cursor:pointer;'
+      + (ds===calSel ? 'background:var(--ac);color:#fff;font-weight:700;' : ds===today ? 'border:2px solid var(--ac);font-weight:700;' : '')
+      + (dow===0 && ds!==calSel ? 'color:var(--dg);' : '') + '">'
+      + d + (has ? '<div style="font-size:.55rem;line-height:1">●</div>' : '<div style="font-size:.55rem;line-height:1">&nbsp;</div>') + '</div>';
+  }
+  const selEvents = (byDay[calSel]||[]).slice().sort((a,b)=>a.start_at<b.start_at?-1:1);
+  const upcoming = FAMEVENTS.filter(ev=>evDateStr(ev) >= today).slice(0,15);
+  let h = '<h2 style="margin:10px 0 2px">📅 カレンダー</h2><p class="sub">Googleカレンダーの予定を家族で見られます</p>';
+  if(!famEventsReady){
+    h += '<div class="box"><b>⚠️ 準備中</b><p class="sub">Supabaseで calendar-tables.sql を1回実行すると、予定が表示されるようになります。</p></div>';
+  }
+  h += '<div class="box">'
+    + '<div class="row" style="justify-content:space-between;align-items:center"><button class="g" onclick="calShiftMonth(-1)">◀ 前月</button><b style="font-size:1.1rem">'+y+'年'+m+'月</b><button class="g" onclick="calShiftMonth(1)">翌月 ▶</button></div>'
+    + '<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-top:8px;text-align:center" class="sub"><div>日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div>土</div></div>'
+    + '<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px">' + cells + '</div></div>';
+  h += '<div class="box"><b>'+fmtDate(calSel)+' の予定</b>'
+    + (selEvents.length ? selEvents.map(evCard).join('') : '<p class="sub">予定はありません</p>') + '</div>';
+  h += '<div class="box"><b>📌 今後の予定</b>'
+    + (upcoming.length ? upcoming.map(ev=>'<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding:8px 0;align-items:flex-start"><span><b style="font-size:1.05rem">'+esc(ev.title)+'</b></span><span class="sub" style="white-space:nowrap;margin-left:10px">'+fmtDate(evDateStr(ev))+' '+evTimeStr(ev)+'</span></div>').join('')
+       : '<p class="sub">今後の予定はありません</p>')
+    + '</div>';
+  return h;
 }
 function viewBaby(){
   const g = babyGestation();
