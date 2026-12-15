@@ -631,10 +631,6 @@ function viewBoard(){
 function viewMore(){
   return '<h2 style="margin:10px 0 2px">☰ その他</h2><p class="sub">家族みんなで使える機能一覧</p>'
     + '<div class="grid2">' + MORE_TILES.map(([k,e,t,d])=>'<div class="tile" onclick="goTab(\''+k+'\')"><span class="tile-ico">'+e+'</span><b>'+t+'</b><span class="sub">'+d+'</span></div>').join('') + '</div>'
-    + '<h3 style="margin:16px 0 6px">🔗 Museのアプリ</h3><div class="grid2">'
-    + '<a class="tile" href="https://muse.ai" target="_blank" rel="noopener" style="text-decoration:none;color:inherit"><span class="tile-ico">📊</span><b>Muse Dash</b><span class="sub">Museアプリで開く</span></a>'
-    + '<a class="tile" href="https://muse.ai" target="_blank" rel="noopener" style="text-decoration:none;color:inherit"><span class="tile-ico">🏓</span><b>サークルの本部</b><span class="sub">Museアプリで開く</span></a>'
-    + '</div>'
     + '<div class="box"><b>👨‍👩‍👧 家族メンバー</b><p class="sub">招待コード <span class="kbd">'+esc(HOUSE.invite_code)+'</span> を家族に伝えて、ログイン画面の「メンバー登録」から入ってもらってください。</p>'
     + MEMBERS.map(m=>'<div style="border-top:1px solid var(--line);padding:6px 0">・'+esc(m.name)+(m.id===MID?'（あなた）':'')+'</div>').join('')+'</div>';
 }
