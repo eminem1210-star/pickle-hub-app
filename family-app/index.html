@@ -278,12 +278,12 @@ const TABS = [
   ['board','🏠','ホーム'],
   ['invisalign','🦷','インビザライン'],
   ['baby','👶','トツキトウカ'],
+  ['gcal','📅','カレンダー'],
   ['diary','📖','日記'],
   ['more','☰','その他'],
 ];
 // 「もっと」にはホームにピン止めしていないモジュールだけを出す（ボード/インビザライン/こんだて/冷蔵庫はタブバーと重複させない）
 const MORE_TILES = [
-  ['gcal','📅','カレンダー','Googleカレンダーと連携'],
   ['cook','🍳','こんだて','冷蔵庫の食材から献立提案'],
   ['foods','🧊','冷蔵庫','食材と賞味期限の管理'],
   ['brush','🪥','歯磨き記録','カメラガイド付き・朝と夜の記録'],
@@ -3865,11 +3865,11 @@ function evTimeStr(ev){
   const hm = x => pad(x.getHours())+':'+pad(x.getMinutes());
   return hm(s) + (e && dstr(e)===dstr(s) ? '〜'+hm(e) : '');
 }
-function evCard(ev){
-  return '<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding:8px 0;align-items:flex-start">'
-    + '<span><b style="font-size:1.05rem">'+esc(ev.title)+'</b>'
-    + (ev.location ? '<br><span class="sub">📍 '+esc(ev.location)+'</span>' : '') + '</span>'
-    + '<span class="sub" style="white-space:nowrap;margin-left:10px">'+evTimeStr(ev)+'</span></div>';
+function evCard(ev, showDate){
+  return '<div style="border-top:1px solid var(--line);padding:10px 0;cursor:pointer" onclick="var d=this.querySelector('.evdetail');d.style.display=d.style.display==='none'?'block':'none'">'
+    + '<b style="font-size:1.1rem">'+esc(ev.title)+'</b>'
+    + '<div class="evdetail sub" style="display:none;margin-top:4px">🕐 '+(showDate ? fmtDate(evDateStr(ev))+' ' : '')+evTimeStr(ev)
+    + (ev.location ? '<br>📍 '+esc(ev.location) : '') + '</div></div>';
 }
 function calShiftMonth(n){
   const [y,m] = calMonth.split('-').map(Number);
@@ -3912,7 +3912,7 @@ function viewGcal(){
   h += '<div class="box"><b>'+fmtDate(calSel)+' の予定</b>'
     + (selEvents.length ? selEvents.map(evCard).join('') : '<p class="sub">予定はありません</p>') + '</div>';
   h += '<div class="box"><b>📌 今後の予定</b>'
-    + (upcoming.length ? upcoming.map(ev=>'<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding:8px 0;align-items:flex-start"><span><b style="font-size:1.05rem">'+esc(ev.title)+'</b></span><span class="sub" style="white-space:nowrap;margin-left:10px">'+fmtDate(evDateStr(ev))+' '+evTimeStr(ev)+'</span></div>').join('')
+    + (upcoming.length ? upcoming.map(ev=>evCard(ev,true)).join('')
        : '<p class="sub">今後の予定はありません</p>')
     + '</div>';
   return h;
