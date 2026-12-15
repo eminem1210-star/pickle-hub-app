@@ -283,6 +283,7 @@ const TABS = [
 ];
 // 「もっと」にはホームにピン止めしていないモジュールだけを出す（ボード/インビザライン/こんだて/冷蔵庫はタブバーと重複させない）
 const MORE_TILES = [
+  ['baby','👶','トツキトウカ','赤ちゃんがお腹にいる期間と出産予定日'],
   ['brush','🪥','歯磨き記録','カメラガイド付き・朝と夜の記録'],
   ['migraine','🌦️','偏頭痛チェック','気圧と体調でリスク判定'],
   ['games','🕹️','ゲーム','英語クエストとミニゲーム8本・家族ランキング'],
@@ -432,7 +433,7 @@ async function doCreateFamily(){
 async function loadAll(){
   const since7 = dstr(addDays(new Date(), -6));
   const since31 = dstr(addDays(new Date(), -30));
-  const [m,i,f,mo,b,mg,en,ivs,ivh,ck,dl,dt,dp,nt,dy,gs] = await Promise.all([
+  const [m,i,f,mo,b,mg,en,ivs,ivh,ck,dl,dt,dp,nt,dy,gs,pg] = await Promise.all([
     sb.from('fam_members').select('*').eq('household_id', HID).order('created_at'),
     sb.from('fam_items').select('*').eq('household_id', HID).order('updated_at', {ascending:false}),
     sb.from('fam_foods').select('*').eq('household_id', HID).order('expiry_on'),
@@ -449,6 +450,7 @@ async function loadAll(){
     sb.from('fam_notes').select('*').eq('household_id', HID).order('created_at', {ascending:false}),
     sb.from('fam_diary').select('*').eq('household_id', HID).order('diary_date', {ascending:false}).order('created_at', {ascending:false}),
     sb.from('fam_game_scores').select('*').eq('household_id', HID).order('created_at', {ascending:false}).limit(500),
+    sb.from('fam_pregnancy').select('*').eq('household_id', HID).maybeSingle(),
   ]);
   // 1つのテーブルが読めなくても他の画面まで真っ白にしないよう、テーブルごとに取り込む
   const failed = [];
@@ -473,6 +475,10 @@ async function loadAll(){
   if(!dy.error){ DIARY = dy.data || []; diaryTablesReady = true; } else { console.error(dy.error); DIARY = []; diaryTablesReady = false; }
   // ゲームの家族ランキングも、テーブル未作成の間は静かに未準備扱いにする
   if(!gs.error){ GSCORES = gs.data || []; scoresReady = true; } else { console.error(gs.error); GSCORES = []; scoresReady = false; }
+  // トツキトウカも、テーブル未作成の間は端末内保存で使えるようにする
+  if(!pg.error){ babyTablesReady = true; if(pg.data) BABY = pg.data; }
+  else { console.error(pg.error); babyTablesReady = false; }
+  if(!BABY) BABY = babyLocalLoad();
   if(invPhotosFor && invPhotosFor !== HID){ INVPHOTOS = []; invPhotosFor = ''; }
   if(failed.length) toast('一部の読み込みに失敗しました（'+failed.join('・')+'）。時間をおいて開き直してください');
   if(!brushMember && MEMBERS.length) brushMember = MEMBERS[0].id;
@@ -509,6 +515,7 @@ function draw(){
   else if(tab==='dance') root.innerHTML = viewDance();
   else if(tab==='notes') root.innerHTML = viewNotes();
   else if(tab==='diary'){ root.innerHTML = viewDiary(); diaryAfterRender(); }
+  else if(tab==='baby') root.innerHTML = viewBaby();
 }
 function memberName(id){ const m=MEMBERS.find(x=>x.id===id); return m?m.name:'?'; }
 function memberOptions(sel){ return MEMBERS.map(m=>'<option value="'+m.id+'"'+(m.id===sel?' selected':'')+'>'+esc(m.name)+'</option>').join(''); }
@@ -569,6 +576,8 @@ function viewBoard(){
     h += todayMig.map(x=>'<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding:7px 0"><span><b>'+esc(memberName(x.member_id))+'</b></span><span>リスク <b>'+esc(x.risk_level)+'</b>（'+x.risk_score+'点）'+(x.headache?' <span style="color:var(--dg)">頭痛あり</span>':'')+'</span></div>').join('');
   } else h += '<p class="sub">今日のチェックはまだありません</p>';
   h += '<div class="row" style="margin-top:8px"><button class="g" onclick="goTab(\'migraine\')">今日のチェックをする</button></div></div>';
+
+  h += babyBoardSummary();
 
   if(INV){
     const left = invDaysLeft();
@@ -3687,6 +3696,150 @@ function catStep(){
 </script>
 <script>
 // PWA: Service Worker 登録（オフライン対応・ホーム画面追加）
+// ============================================================
+// トツキトウカ（妊娠期間チェック）
+// 出産予定日（または最終月経開始日）を家族で共有し、
+// 今日が妊娠何週何日か・予定日まであと何日かを表示する。
+// テーブル未作成の間はこの端末のlocalStorageに保存して使える。
+// ============================================================
+let BABY = null;           // {due_date, lmp_date, baby_name, updated_by}
+let babyTablesReady = false;
+let babyForm = null;       // 設定フォームの下書き（再描画で消えないよう保持）
+
+// 週ごとの赤ちゃんの大きさ目安（果物・野菜たとえ／身長・体重の目安）
+const BABY_SIZE = [
+  [4,'けしの実','約1mm','—'],[5,'ごま','約2mm','—'],[6,'小豆','約5mm','—'],
+  [7,'ブルーベリー','約1cm','—'],[8,'ラズベリー','約1.5cm','約1g'],
+  [9,'さくらんぼ','約2.5cm','約2g'],[10,'いちご','約3cm','約4g'],
+  [11,'ライム','約4cm','約7g'],[12,'すもも','約5.5cm','約14g'],
+  [13,'レモン','約7cm','約23g'],[14,'もも','約8.5cm','約43g'],
+  [15,'りんご','約10cm','約70g'],[16,'アボカド','約11.5cm','約100g'],
+  [17,'なし','約13cm','約140g'],[18,'ピーマン','約14cm','約190g'],
+  [19,'マンゴー','約15cm','約240g'],[20,'バナナ','約25cm','約300g'],
+  [21,'にんじん','約27cm','約360g'],[22,'パパイヤ','約28cm','約430g'],
+  [23,'グレープフルーツ','約29cm','約500g'],[24,'とうもろこし','約30cm','約600g'],
+  [25,'カリフラワー','約34cm','約660g'],[26,'レタス','約35cm','約760g'],
+  [27,'ブロッコリー','約36cm','約870g'],[28,'なす','約38cm','約1,000g'],
+  [29,'かぼちゃ（小）','約39cm','約1,150g'],[30,'キャベツ','約40cm','約1,320g'],
+  [31,'ココナッツ','約41cm','約1,500g'],[32,'パイナップル','約42cm','約1,700g'],
+  [33,'メロン','約43cm','約1,920g'],[34,'かぼちゃ','約45cm','約2,150g'],
+  [35,'はくさい','約46cm','約2,380g'],[36,'ロメインレタス','約47cm','約2,620g'],
+  [37,'ふだんそう','約48cm','約2,860g'],[38,'リーキ','約50cm','約3,080g'],
+  [39,'すいか（小）','約51cm','約3,290g'],[40,'すいか','約51cm','約3,460g'],
+];
+const BABY_MILESTONES = [
+  [12,'妊娠4ヶ月','つわりが落ち着いてくる頃'],
+  [16,'安定期（妊娠5ヶ月）','胎盤が完成し、体調が安定してくる頃'],
+  [20,'妊娠6ヶ月・折り返し','お腹のふくらみが目立ってくる頃'],
+  [24,'妊娠7ヶ月','胎動をしっかり感じる頃'],
+  [28,'妊娠8ヶ月','妊娠後期に入ります'],
+  [32,'妊娠9ヶ月','出産準備を進める頃'],
+  [36,'臨月（妊娠10ヶ月）','いつ生まれてもおかしくない時期に近づきます'],
+  [37,'正期産','37週0日〜41週6日が正期産の期間です'],
+  [40,'出産予定日','トツキトウカ（280日）の日です'],
+];
+
+function babyLocalLoad(){
+  try{ const v = localStorage.getItem('fam_baby_'+HID); return v ? JSON.parse(v) : null; }catch(e){ return null; }
+}
+function babyLocalSave(){
+  try{ if(BABY) localStorage.setItem('fam_baby_'+HID, JSON.stringify(BABY)); }catch(e){}
+}
+// 出産予定日（YYYY-MM-DD）を返す。未設定なら ''
+function babyDueDate(){
+  if(!BABY) return '';
+  if(BABY.due_date) return BABY.due_date;
+  if(BABY.lmp_date) return dstr(addDays(new Date(BABY.lmp_date+'T00:00:00'), 280));
+  return '';
+}
+// 今日の妊娠日数（0日=最終月経開始日相当）と週・日
+function babyGestation(){
+  const due = babyDueDate(); if(!due) return null;
+  const left = daysUntil(due);            // 予定日まであと何日（過ぎたら負）
+  const days = 280 - left;                // 妊娠日数
+  return {due, left, days, weeks: Math.floor(days/7), wdays: days%7,
+          months: Math.floor(days/28)+1}; // 妊娠○ヶ月（4週=1ヶ月）
+}
+function babySizeOf(weeks){
+  let cur = BABY_SIZE[0];
+  for(const s of BABY_SIZE){ if(weeks >= s[0]) cur = s; }
+  return cur;
+}
+function babyBoardSummary(){
+  const g = babyGestation(); if(!g) return '';
+  const name = (BABY && BABY.baby_name) ? esc(BABY.baby_name) : '赤ちゃん';
+  const leftHtml = g.left > 0 ? '出産予定日（'+fmtDate(g.due)+'）まで あと<b>'+g.left+'日</b>'
+    : g.left === 0 ? '<b>今日が出産予定日！</b>'
+    : '出産予定日を '+(-g.left)+'日 過ぎています';
+  return '<div class="box"><b>👶 トツキトウカ</b>'
+    + '<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding:7px 0"><span>'+name+'は <b>妊娠'+g.weeks+'週'+g.wdays+'日</b>（'+g.months+'ヶ月）</span><span>'+leftHtml+'</span></div>'
+    + '<div class="row" style="margin-top:8px"><button class="g" onclick="goTab(\'baby\')">トツキトウカを開く</button></div></div>';
+}
+function viewBaby(){
+  const g = babyGestation();
+  let h = '<h2 style="margin:10px 0 2px">👶 トツキトウカ</h2><p class="sub">赤ちゃんがお腹にいる期間と、出産予定日までの日数を確認できます</p>';
+  if(g){
+    const name = (BABY && BABY.baby_name) ? esc(BABY.baby_name) : '赤ちゃん';
+    const size = babySizeOf(g.weeks);
+    const pct = Math.max(0, Math.min(100, Math.round(g.days/280*100)));
+    const leftHtml = g.left > 0 ? 'あと <b style="font-size:1.6rem">'+g.left+'</b> 日'
+      : g.left === 0 ? '<b style="font-size:1.3rem">今日が出産予定日です！</b>'
+      : '予定日を <b style="font-size:1.6rem">'+(-g.left)+'</b> 日 過ぎています';
+    h += '<div class="box" style="text-align:center;padding:18px 12px">'
+      + '<div class="sub">'+name+'は今日で</div>'
+      + '<div style="font-size:2rem;font-weight:800;line-height:1.3">妊娠'+g.weeks+'週'+g.wdays+'日</div>'
+      + '<div class="sub">妊娠'+g.months+'ヶ月 ／ お腹にいる期間 '+g.days+'日目</div>'
+      + '<div style="background:var(--line);border-radius:99px;height:14px;margin:14px 4px 6px;overflow:hidden"><div style="background:var(--ac);height:100%;width:'+pct+'%;border-radius:99px"></div></div>'
+      + '<div class="sub">トツキトウカ（280日）の '+pct+'%</div>'
+      + '<div style="margin-top:12px">出産予定日 '+fmtDate(g.due)+' まで<br>'+leftHtml+'</div>'
+      + '</div>';
+    h += '<div class="box"><b>🍎 今週の赤ちゃんの大きさ目安</b>'
+      + '<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding:7px 0"><span>'+size[0]+'週ごろ：<b>'+size[1]+'</b>くらい</span><span class="sub">身長 '+size[2]+' ／ 体重 '+size[3]+'</span></div>'
+      + '<p class="sub">大きさは一般的な目安です。健診での計測が優先です。</p></div>';
+    h += '<div class="box"><b>📌 これからの節目</b>'
+      + BABY_MILESTONES.map(([w,label,note])=>{
+          const done = g.weeks >= w;
+          const when = dstr(addDays(new Date(g.due+'T00:00:00'), (w-40)*7));
+          return '<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding:7px 0;'+(done?'opacity:.55':'')+'"><span>'+(done?'✅':'⬜')+' <b>'+w+'週</b> '+label+'</span><span class="sub">'+fmtDate(when)+' ／ '+note+'</span></div>';
+        }).join('')
+      + '</div>';
+  } else {
+    h += '<div class="box"><b>はじめに設定してください</b><p class="sub">下のフォームに出産予定日（分からなければ最終月経の開始日）を入れると、今日が妊娠何週何日かを表示します。</p></div>';
+  }
+  if(!babyTablesReady){
+    h += '<div class="box"><b>⚠️ 家族共有の準備中</b><p class="sub">いまはこの端末だけに保存されます。家族みんなで同じ表示にするには、Supabaseで pregnancy-tables.sql を1回実行してください。</p></div>';
+  }
+  // 設定フォーム（現在情報の下）
+  if(!babyForm) babyForm = {due:(BABY&&BABY.due_date)||'', lmp:(BABY&&BABY.lmp_date)||'', name:(BABY&&BABY.baby_name)||''};
+  h += '<div class="box"><b>⚙️ 設定</b>'
+    + '<label class="sub">出産予定日（病院で言われた日）</label>'
+    + '<input type="date" id="babyDue" value="'+esc(babyForm.due)+'" onchange="babyForm.due=this.value" style="width:100%">'
+    + '<label class="sub">または 最終月経の開始日（予定日が未定のとき）</label>'
+    + '<input type="date" id="babyLmp" value="'+esc(babyForm.lmp)+'" onchange="babyForm.lmp=this.value" style="width:100%">'
+    + '<label class="sub">赤ちゃんの呼び名（任意）</label>'
+    + '<input type="text" id="babyName" value="'+esc(babyForm.name)+'" placeholder="例：ベビちゃん" oninput="babyForm.name=this.value" style="width:100%">'
+    + '<div class="row" style="margin-top:10px"><button onclick="saveBaby()">保存する</button></div>'
+    + (BABY && BABY.updated_by ? '<p class="sub">最後に設定した人：'+esc(BABY.updated_by)+'</p>' : '')
+    + '</div>';
+  return h;
+}
+async function saveBaby(){
+  const due = ($('babyDue')||{}).value || '';
+  const lmp = ($('babyLmp')||{}).value || '';
+  const name = (($('babyName')||{}).value || '').trim();
+  if(!due && !lmp){ toast('出産予定日か最終月経の開始日を入れてください'); return; }
+  BABY = {due_date: due || null, lmp_date: lmp || null, baby_name: name, updated_by: MNAME};
+  babyLocalSave();
+  if(babyTablesReady){
+    const {error} = await sb.from('fam_pregnancy').upsert(
+      {household_id: HID, due_date: BABY.due_date, lmp_date: BABY.lmp_date, baby_name: name, updated_by: MNAME, updated_at: new Date().toISOString()},
+      {onConflict: 'household_id'});
+    if(error){ console.error(error); toast('家族共有への保存に失敗しました（この端末には保存済み）'); draw(); return; }
+  }
+  toast('保存しました');
+  draw();
+}
+
 if('serviceWorker' in navigator){
   window.addEventListener('load', function(){
     navigator.serviceWorker.register('sw.js').catch(function(e){ console.warn('SW registration failed', e); });
