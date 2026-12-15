@@ -3804,18 +3804,19 @@ function viewBaby(){
         }).join('')
       + '</div>';
   } else {
-    h += '<div class="box"><b>はじめに設定してください</b><p class="sub">下のフォームに出産予定日（分からなければ最終月経の開始日）を入れると、今日が妊娠何週何日かを表示します。</p></div>';
+    h += '<div class="box"><b>はじめに設定してください</b><p class="sub">下のフォームに出産予定日（分からなければ現在の妊娠週数）を入れると、今日が妊娠何週何日かを表示します。</p></div>';
   }
   if(!babyTablesReady){
     h += '<div class="box"><b>⚠️ 家族共有の準備中</b><p class="sub">いまはこの端末だけに保存されます。家族みんなで同じ表示にするには、Supabaseで pregnancy-tables.sql を1回実行してください。</p></div>';
   }
   // 設定フォーム（現在情報の下）
-  if(!babyForm) babyForm = {due:(BABY&&BABY.due_date)||'', lmp:(BABY&&BABY.lmp_date)||'', name:(BABY&&BABY.baby_name)||''};
+  if(!babyForm){ const cg = babyGestation(); babyForm = {due:(BABY&&BABY.due_date)||'', weeks: cg?cg.weeks:'', wdays: cg?cg.wdays:'', name:(BABY&&BABY.baby_name)||''}; }
   h += '<div class="box"><b>⚙️ 設定</b>'
     + '<label class="sub">出産予定日（病院で言われた日）</label>'
     + '<input type="date" id="babyDue" value="'+esc(babyForm.due)+'" onchange="babyForm.due=this.value" style="width:100%">'
-    + '<label class="sub">または 最終月経の開始日（予定日が未定のとき）</label>'
-    + '<input type="date" id="babyLmp" value="'+esc(babyForm.lmp)+'" onchange="babyForm.lmp=this.value" style="width:100%">'
+    + '<label class="sub">または 現在の妊娠週数（今日時点で何週何日か）</label>'
+    + '<div class="row" style="gap:8px;align-items:center"><input type="number" id="babyWeeks" min="0" max="42" value="'+esc(babyForm.weeks)+'" placeholder="週" oninput="babyForm.weeks=this.value" style="width:90px"><span>週</span>'
+    + '<input type="number" id="babyWdays" min="0" max="6" value="'+esc(babyForm.wdays)+'" placeholder="日" oninput="babyForm.wdays=this.value" style="width:90px"><span>日</span></div>'
     + '<label class="sub">赤ちゃんの呼び名（任意）</label>'
     + '<input type="text" id="babyName" value="'+esc(babyForm.name)+'" placeholder="例：ベビちゃん" oninput="babyForm.name=this.value" style="width:100%">'
     + '<div class="row" style="margin-top:10px;gap:8px"><button onclick="saveBaby()">保存する</button>'
@@ -3836,11 +3837,18 @@ async function resetBaby(){
   draw();
 }
 async function saveBaby(){
-  const due = ($('babyDue')||{}).value || '';
-  const lmp = ($('babyLmp')||{}).value || '';
+  let due = ($('babyDue')||{}).value || '';
+  const weeks = parseInt(($('babyWeeks')||{}).value, 10);
+  const wdays = parseInt(($('babyWdays')||{}).value, 10);
   const name = (($('babyName')||{}).value || '').trim();
-  if(!due && !lmp){ toast('出産予定日か最終月経の開始日を入れてください'); return; }
-  BABY = {due_date: due || null, lmp_date: lmp || null, baby_name: name, updated_by: MNAME};
+  if(!due && isNaN(weeks)){ toast('出産予定日か現在の妊娠週数を入れてください'); return; }
+  if(!due){
+    const gest = weeks*7 + (isNaN(wdays) ? 0 : wdays);
+    if(gest < 0 || gest > 300){ toast('週数の入力を確認してください'); return; }
+    due = dstr(addDays(new Date(), 280 - gest));
+  }
+  BABY = {due_date: due, lmp_date: null, baby_name: name, updated_by: MNAME};
+  babyForm = null;
   babyLocalSave();
   if(babyTablesReady){
     const {error} = await sb.from('fam_pregnancy').upsert(
