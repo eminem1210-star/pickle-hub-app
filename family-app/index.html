@@ -3896,12 +3896,15 @@ function viewGcal(){
   for(let i=0;i<startOffset;i++) cells += '<div></div>';
   for(let d=1; d<=daysInMonth; d++){
     const ds = y+'-'+pad(m)+'-'+pad(d);
-    const has = (byDay[ds]||[]).length;
+    const evs = byDay[ds]||[];
     const dow = new Date(y,m-1,d).getDay();
-    cells += '<div onclick="calSelectDay(\''+ds+'\')" style="text-align:center;padding:7px 0;border-radius:10px;cursor:pointer;'
-      + (ds===calSel ? 'background:var(--ac);color:#fff;font-weight:700;' : ds===today ? 'border:2px solid var(--ac);font-weight:700;' : '')
+    cells += '<div onclick="calSelectDay(\''+ds+'\')" style="text-align:left;padding:4px 3px;border-radius:8px;cursor:pointer;min-height:52px;overflow:hidden;'
+      + (ds===calSel ? 'background:var(--ac);color:#fff;' : ds===today ? 'border:2px solid var(--ac);' : 'border:1px solid var(--line);')
       + (dow===0 && ds!==calSel ? 'color:var(--dg);' : '') + '">'
-      + d + (has ? '<div style="font-size:.55rem;line-height:1">●</div>' : '<div style="font-size:.55rem;line-height:1">&nbsp;</div>') + '</div>';
+      + '<div style="text-align:center;font-weight:700">'+d+'</div>'
+      + evs.slice(0,2).map(ev=>'<div style="font-size:.58rem;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(ev.title)+'</div>').join('')
+      + (evs.length>2 ? '<div style="font-size:.58rem">ほか'+(evs.length-2)+'件</div>' : '')
+      + '</div>';
   }
   const selEvents = (byDay[calSel]||[]).slice().sort((a,b)=>a.start_at<b.start_at?-1:1);
   const upcoming = FAMEVENTS.filter(ev=>evDateStr(ev) >= today).slice(0,15);
