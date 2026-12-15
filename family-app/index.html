@@ -3776,6 +3776,62 @@ function babyBoardSummary(){
     + '<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding:7px 0"><span>'+name+'は <b>妊娠'+g.weeks+'週'+g.wdays+'日</b>（'+g.months+'ヶ月）</span><span>'+leftHtml+'</span></div>'
     + '<div class="row" style="margin-top:8px"><button class="g" onclick="goTab(\'baby\')">トツキトウカを開く</button></div></div>';
 }
+// 戌の日（12日周期）。基準日 2026-12-14 が戌の日
+function isInuDay(dateStr){
+  const base = new Date('2026-12-14T00:00:00');
+  const d = new Date(dateStr+'T00:00:00');
+  return ((Math.round((d-base)/86400000) % 12) + 12) % 12 === 0;
+}
+function nextInuDay(fromStr){
+  let d = new Date(fromStr+'T00:00:00');
+  while(!isInuDay(dstr(d))) d = addDays(d, 1);
+  return dstr(d);
+}
+// 準備しておくもの（時期別チェックリスト。チェックはこの端末に保存）
+const BABY_PREP = [
+  ['妊娠初期〜中期（〜19週）', ['母子健康手帳を受け取る','腹帯（妊婦帯）','マタニティウェア・下着','葉酸サプリ（医師に相談）','安産祈願・帯祝いの計画']],
+  ['妊娠中期（20〜27週）', ['ベビー服（肌着・2wayオール）','おむつ・おしりふき','哺乳瓶・ミルク（必要に応じて）','ベビーバス・ベビーソープ','抱っこひも','ベビーカー（下見）']],
+  ['妊娠後期（28週〜）', ['チャイルドシート','ベビーベッド・布団','入院バッグの準備','産褥ショーツ・授乳ブラ','退院時の赤ちゃんの服','名前の候補を考える']],
+  ['入院・出産の手続き', ['入院時に必要な書類・診察券・母子手帳','出産育児一時金の手続き確認','出生届（生後14日以内）','児童手当の申請','赤ちゃんの健康保険加入','乳幼児医療費助成の申請']],
+];
+function babyPrepState(){
+  try{ return JSON.parse(localStorage.getItem('fam_baby_prep_'+HID) || '{}'); }catch(e){ return {}; }
+}
+function toggleBabyPrep(key){
+  const st = babyPrepState();
+  st[key] = !st[key];
+  try{ localStorage.setItem('fam_baby_prep_'+HID, JSON.stringify(st)); }catch(e){}
+  draw();
+}
+function babyEventsHtml(g){
+  const today = todayStr();
+  const next = nextInuDay(today);
+  const nextLeft = daysUntil(next);
+  // 妊娠5ヶ月（16週0日〜19週6日）の戌の日＝帯祝い・安産祈願の候補
+  const start5 = dstr(addDays(new Date(g.due+'T00:00:00'), -168));
+  const end5 = dstr(addDays(new Date(g.due+'T00:00:00'), -141));
+  let cand = [];
+  for(let d = nextInuDay(start5); d <= end5; d = dstr(addDays(new Date(d+'T00:00:00'), 12))) cand.push(d);
+  let h = '<div class="box"><b>🐶 イベント（戌の日・安産祈願）</b>'
+    + '<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding:7px 0"><span>次の戌の日</span><span><b>'+fmtDate(next)+'</b>'+(nextLeft===0?'（今日！）':'（あと'+nextLeft+'日）')+'</span></div>'
+    + '<div style="border-top:1px solid var(--line);padding:7px 0">帯祝い・安産祈願の候補（妊娠5ヶ月の戌の日）<br>'
+    + cand.map(d=>'<span style="display:inline-block;margin:3px 4px 0 0;padding:3px 10px;border:1px solid var(--line);border-radius:99px;'+(d<today?'opacity:.5;text-decoration:line-through':'')+'">'+fmtDate(d)+(d===today?'・今日':'')+'</span>').join('')
+    + '</div>'
+    + '<p class="sub">戌の日は12日に一度巡ってきます。安産祈願は戌の日以外でも受け付ける神社が多いので、体調と都合を優先してください。初穂料の目安は5,000〜10,000円です。</p></div>';
+  // 準備チェックリスト
+  const st = babyPrepState();
+  h += '<div class="box"><b>🧺 準備しておくもの</b>'
+    + BABY_PREP.map(([period, items]) =>
+        '<div style="border-top:1px solid var(--line);padding:7px 0"><b>'+period+'</b>'
+        + items.map(it=>{
+            const key = period+'|'+it;
+            const done = !!st[key];
+            return '<label class="row" style="gap:8px;padding:4px 0;cursor:pointer;'+(done?'opacity:.55':'')+'"><input type="checkbox" '+(done?'checked':'')+' onchange="toggleBabyPrep(\''+key.replace(/'/g,"\\'")+'\')"><span style="'+(done?'text-decoration:line-through':'')+'">'+esc(it)+'</span></label>';
+          }).join('')
+        + '</div>').join('')
+    + '<p class="sub">チェックはこの端末に保存されます。</p></div>';
+  return h;
+}
 function viewBaby(){
   const g = babyGestation();
   let h = '<h2 style="margin:10px 0 2px">👶 トツキトウカ</h2><p class="sub">赤ちゃんがお腹にいる期間と、出産予定日までの日数を確認できます</p>';
@@ -3804,6 +3860,7 @@ function viewBaby(){
           return '<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding:7px 0;'+(done?'opacity:.55':'')+'"><span>'+(done?'✅':'⬜')+' <b>'+w+'週</b> '+label+'</span><span class="sub">'+fmtDate(when)+' ／ '+note+'</span></div>';
         }).join('')
       + '</div>';
+    h += babyEventsHtml(g);
   } else {
     h += '<div class="box"><b>はじめに設定してください</b><p class="sub">下のフォームに出産予定日（分からなければ現在の妊娠週数）を入れると、今日が妊娠何週何日かを表示します。</p></div>';
   }
