@@ -3818,10 +3818,22 @@ function viewBaby(){
     + '<input type="date" id="babyLmp" value="'+esc(babyForm.lmp)+'" onchange="babyForm.lmp=this.value" style="width:100%">'
     + '<label class="sub">赤ちゃんの呼び名（任意）</label>'
     + '<input type="text" id="babyName" value="'+esc(babyForm.name)+'" placeholder="例：ベビちゃん" oninput="babyForm.name=this.value" style="width:100%">'
-    + '<div class="row" style="margin-top:10px"><button onclick="saveBaby()">保存する</button></div>'
+    + '<div class="row" style="margin-top:10px;gap:8px"><button onclick="saveBaby()">保存する</button>'
+    + (BABY ? '<button class="g" onclick="resetBaby()">設定を消す</button>' : '') + '</div>'
     + (BABY && BABY.updated_by ? '<p class="sub">最後に設定した人：'+esc(BABY.updated_by)+'</p>' : '')
     + '</div>';
   return h;
+}
+async function resetBaby(){
+  if(!confirm('トツキトウカの設定（出産予定日など）を消しますか？')) return;
+  BABY = null; babyForm = null;
+  try{ localStorage.removeItem('fam_baby_'+HID); }catch(e){}
+  if(babyTablesReady){
+    const {error} = await sb.from('fam_pregnancy').delete().eq('household_id', HID);
+    if(error){ console.error(error); toast('家族共有側の削除に失敗しました'); }
+  }
+  toast('消しました');
+  draw();
 }
 async function saveBaby(){
   const due = ($('babyDue')||{}).value || '';
