@@ -3795,13 +3795,23 @@ const BABY_PREP = [
   ['入院・出産の手続き', ['入院時に必要な書類・診察券・母子手帳','出産育児一時金の手続き確認','出生届（生後14日以内）','児童手当の申請','赤ちゃんの健康保険加入','乳幼児医療費助成の申請']],
 ];
 function babyPrepState(){
+  // 家族共有（fam_pregnancy.prep）があればそちらを正とする
+  if(BABY && BABY.prep && typeof BABY.prep === 'object') return BABY.prep;
   try{ return JSON.parse(localStorage.getItem('fam_baby_prep_'+HID) || '{}'); }catch(e){ return {}; }
 }
-function toggleBabyPrep(key){
-  const st = babyPrepState();
+async function toggleBabyPrep(key){
+  const st = Object.assign({}, babyPrepState());
   st[key] = !st[key];
+  if(!BABY) BABY = {};
+  BABY.prep = st;
   try{ localStorage.setItem('fam_baby_prep_'+HID, JSON.stringify(st)); }catch(e){}
   draw();
+  if(babyTablesReady){
+    const {error} = await sb.from('fam_pregnancy').upsert(
+      {household_id: HID, prep: st, updated_at: new Date().toISOString()},
+      {onConflict: 'household_id'});
+    if(error){ console.error(error); toast('チェックの家族共有に失敗しました（pregnancy-tables.sqlの再実行が必要かもしれません）'); }
+  }
 }
 function babyEventsHtml(g){
   const today = todayStr();
@@ -3829,7 +3839,7 @@ function babyEventsHtml(g){
             return '<label class="row" style="gap:8px;padding:4px 0;cursor:pointer;'+(done?'opacity:.55':'')+'"><input type="checkbox" '+(done?'checked':'')+' onchange="toggleBabyPrep(\''+key.replace(/'/g,"\\'")+'\')"><span style="'+(done?'text-decoration:line-through':'')+'">'+esc(it)+'</span></label>';
           }).join('')
         + '</div>').join('')
-    + '<p class="sub">チェックはこの端末に保存されます。</p></div>';
+    + '<p class="sub">チェックは家族で共有されます。</p></div>';
   return h;
 }
 function viewBaby(){
@@ -3914,7 +3924,7 @@ async function saveBaby(){
     if(weeks < 0 || weeks > 42 || (!isNaN(wdays) && (wdays < 0 || wdays > 6))){ toast('週数の入力を確認してください（0〜42週・0〜6日）'); return; }
     due = dstr(addDays(new Date(), 280 - gest));
   }
-  BABY = {due_date: due, lmp_date: null, baby_name: name, updated_by: MNAME};
+  BABY = {due_date: due, lmp_date: null, baby_name: name, updated_by: MNAME, prep: (BABY && BABY.prep) || {}};
   babyForm = null;
   babyLocalSave();
   if(babyTablesReady){
