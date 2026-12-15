@@ -275,15 +275,17 @@ const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 // 定数
 // ============================================================
 const TABS = [
-  ['board','🏠','ボード'],
+  ['board','🏠','ホーム'],
   ['invisalign','🦷','インビザライン'],
-  ['cook','🍳','こんだて'],
-  ['foods','🧊','冷蔵庫'],
-  ['more','☰','もっと'],
+  ['baby','👶','トツキトウカ'],
+  ['diary','📖','日記'],
+  ['more','☰','その他'],
 ];
 // 「もっと」にはホームにピン止めしていないモジュールだけを出す（ボード/インビザライン/こんだて/冷蔵庫はタブバーと重複させない）
 const MORE_TILES = [
-  ['baby','👶','トツキトウカ','赤ちゃんがお腹にいる期間と出産予定日'],
+  ['gcal','📅','カレンダー','Googleカレンダーと連携'],
+  ['cook','🍳','こんだて','冷蔵庫の食材から献立提案'],
+  ['foods','🧊','冷蔵庫','食材と賞味期限の管理'],
   ['brush','🪥','歯磨き記録','カメラガイド付き・朝と夜の記録'],
   ['migraine','🌦️','偏頭痛チェック','気圧と体調でリスク判定'],
   ['games','🕹️','ゲーム','英語クエストとミニゲーム8本・家族ランキング'],
@@ -292,7 +294,6 @@ const MORE_TILES = [
   ['moods','🌤️','気分天気','今日の気分を天気で共有'],
   ['dance','💃','ダンス練習ノート','レッスン記録と練習メモ・スタンプ'],
   ['notes','📌','付箋','家族への伝言・メモを貼る'],
-  ['diary','📖','日記','人と日付を選んで書く・家族で読める'],
 ];
 const ITEM_CATS = ['書類・お金','衣類','キッチン','洗面・お風呂','子ども用品','薬・衛生','文具・工具','電気・ケーブル','季節もの','その他'];
 const FOOD_CATS = ['野菜・果物','肉・魚','乳製品・卵','パン・麺・ごはん','惣菜・加工品','飲み物','調味料・その他'];
@@ -516,6 +517,7 @@ function draw(){
   else if(tab==='notes') root.innerHTML = viewNotes();
   else if(tab==='diary'){ root.innerHTML = viewDiary(); diaryAfterRender(); }
   else if(tab==='baby') root.innerHTML = viewBaby();
+  else if(tab==='gcal') root.innerHTML = viewGcal();
 }
 function memberName(id){ const m=MEMBERS.find(x=>x.id===id); return m?m.name:'?'; }
 function memberOptions(sel){ return MEMBERS.map(m=>'<option value="'+m.id+'"'+(m.id===sel?' selected':'')+'>'+esc(m.name)+'</option>').join(''); }
@@ -625,7 +627,7 @@ function viewBoard(){
 // もっと（モジュール一覧）
 // ============================================================
 function viewMore(){
-  return '<h2 style="margin:10px 0 2px">☰ もっと</h2><p class="sub">家族みんなで使える機能一覧</p>'
+  return '<h2 style="margin:10px 0 2px">☰ その他</h2><p class="sub">家族みんなで使える機能一覧</p>'
     + '<div class="grid2">' + MORE_TILES.map(([k,e,t,d])=>'<div class="tile" onclick="goTab(\''+k+'\')"><span class="tile-ico">'+e+'</span><b>'+t+'</b><span class="sub">'+d+'</span></div>').join('') + '</div>'
     + '<div class="box"><b>👨‍👩‍👧 家族メンバー</b><p class="sub">招待コード <span class="kbd">'+esc(HOUSE.invite_code)+'</span> を家族に伝えて、ログイン画面の「メンバー登録」から入ってもらってください。</p>'
     + MEMBERS.map(m=>'<div style="border-top:1px solid var(--line);padding:6px 0">・'+esc(m.name)+(m.id===MID?'（あなた）':'')+'</div>').join('')+'</div>';
@@ -3841,6 +3843,21 @@ function babyEventsHtml(g){
         + '</div>').join('')
     + '<p class="sub">チェックは家族で共有されます。</p></div>';
   return h;
+}
+// ============================================================
+// カレンダー（Googleカレンダー連携）
+// 家族のGoogleカレンダーを埋め込み表示する。
+// 表示できるのは、そのカレンダーへのアクセス権があるGoogleアカウントで
+// ログインしている人だけ（共有されていない人には予定が見えない）。
+// ============================================================
+const GCAL_ID = 'eminem1210@gmail.com';
+function viewGcal(){
+  const src = 'https://calendar.google.com/calendar/embed?src=' + encodeURIComponent(GCAL_ID)
+    + '&ctz=Asia%2FTokyo&mode=MONTH&showTitle=0&showPrint=0&showCalendars=0&showTz=0&wkst=1';
+  return '<h2 style="margin:10px 0 2px">📅 カレンダー</h2><p class="sub">Googleカレンダーと連携しています</p>'
+    + '<div class="box" style="padding:6px"><iframe src="'+src+'" style="border:0;width:100%;height:70vh;min-height:480px" frameborder="0" scrolling="no"></iframe></div>'
+    + '<div class="row" style="margin-top:8px"><button onclick="window.open(\'https://calendar.google.com/calendar/r\',\'_blank\')">Googleカレンダーを開く（予定の追加・編集）</button></div>'
+    + '<p class="sub">予定が見えない場合は、その端末のGoogleアカウントにカレンダーが共有されていない可能性があります。共有したい家族のGmailアドレスを教えてもらえれば、こちらで共有設定もできます。</p>';
 }
 function viewBaby(){
   const g = babyGestation();
