@@ -3758,7 +3758,7 @@ function babyGestation(){
   const left = daysUntil(due);            // 予定日まであと何日（過ぎたら負）
   const days = 280 - left;                // 妊娠日数
   return {due, left, days, weeks: Math.floor(days/7), wdays: days%7,
-          months: Math.floor(days/28)+1}; // 妊娠○ヶ月（4週=1ヶ月）
+          months: Math.min(10, Math.floor(days/28)+1)}; // 妊娠○ヶ月（4週=1ヶ月、上限10ヶ月）
 }
 function babySizeOf(weeks){
   let cur = BABY_SIZE[0];
@@ -3813,10 +3813,10 @@ function viewBaby(){
   if(!babyForm){ const cg = babyGestation(); babyForm = {due:(BABY&&BABY.due_date)||'', weeks: cg?cg.weeks:'', wdays: cg?cg.wdays:'', name:(BABY&&BABY.baby_name)||''}; }
   h += '<div class="box"><b>⚙️ 設定</b>'
     + '<label class="sub">出産予定日（病院で言われた日）</label>'
-    + '<input type="date" id="babyDue" value="'+esc(babyForm.due)+'" onchange="babyForm.due=this.value" style="width:100%">'
+    + '<input type="date" id="babyDue" value="'+esc(babyForm.due)+'" onchange="babyDueEdited(this)" style="width:100%">'
     + '<label class="sub">または 現在の妊娠週数（今日時点で何週何日か）</label>'
-    + '<div class="row" style="gap:8px;align-items:center"><input type="number" id="babyWeeks" min="0" max="42" value="'+esc(babyForm.weeks)+'" placeholder="週" oninput="babyForm.weeks=this.value" style="width:90px"><span>週</span>'
-    + '<input type="number" id="babyWdays" min="0" max="6" value="'+esc(babyForm.wdays)+'" placeholder="日" oninput="babyForm.wdays=this.value" style="width:90px"><span>日</span></div>'
+    + '<div class="row" style="gap:8px;align-items:center"><input type="number" id="babyWeeks" min="0" max="42" value="'+esc(babyForm.weeks)+'" placeholder="週" oninput="babyWeeksEdited(this)" style="width:90px"><span>週</span>'
+    + '<input type="number" id="babyWdays" min="0" max="6" value="'+esc(babyForm.wdays)+'" placeholder="日" oninput="babyWdaysEdited(this)" style="width:90px"><span>日</span></div>'
     + '<label class="sub">赤ちゃんの呼び名（任意）</label>'
     + '<input type="text" id="babyName" value="'+esc(babyForm.name)+'" placeholder="例：ベビちゃん" oninput="babyForm.name=this.value" style="width:100%">'
     + '<div class="row" style="margin-top:10px;gap:8px"><button onclick="saveBaby()">保存する</button>'
@@ -3836,6 +3836,18 @@ async function resetBaby(){
   toast('消しました');
   draw();
 }
+function babyDueEdited(el){
+  babyForm.due = el.value;
+  if(el.value){ babyForm.weeks=''; babyForm.wdays=''; const w=$('babyWeeks'), d=$('babyWdays'); if(w) w.value=''; if(d) d.value=''; }
+}
+function babyWeeksEdited(el){
+  babyForm.weeks = el.value;
+  if(el.value !== ''){ babyForm.due=''; const du=$('babyDue'); if(du) du.value=''; }
+}
+function babyWdaysEdited(el){
+  babyForm.wdays = el.value;
+  if(el.value !== ''){ babyForm.due=''; const du=$('babyDue'); if(du) du.value=''; }
+}
 async function saveBaby(){
   let due = ($('babyDue')||{}).value || '';
   const weeks = parseInt(($('babyWeeks')||{}).value, 10);
@@ -3844,7 +3856,7 @@ async function saveBaby(){
   if(!due && isNaN(weeks)){ toast('出産予定日か現在の妊娠週数を入れてください'); return; }
   if(!due){
     const gest = weeks*7 + (isNaN(wdays) ? 0 : wdays);
-    if(gest < 0 || gest > 300){ toast('週数の入力を確認してください'); return; }
+    if(weeks < 0 || weeks > 42 || (!isNaN(wdays) && (wdays < 0 || wdays > 6))){ toast('週数の入力を確認してください（0〜42週・0〜6日）'); return; }
     due = dstr(addDays(new Date(), 280 - gest));
   }
   BABY = {due_date: due, lmp_date: null, baby_name: name, updated_by: MNAME};
