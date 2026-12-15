@@ -3866,9 +3866,9 @@ function evTimeStr(ev){
   return hm(s) + (e && dstr(e)===dstr(s) ? '〜'+hm(e) : '');
 }
 function evCard(ev, showDate){
-  return '<div style="border-top:1px solid var(--line);padding:10px 0;cursor:pointer" onclick="var d=this.querySelector('.evdetail');d.style.display=d.style.display==='none'?'block':'none'">'
+  return '<div class="evrow" style="border-top:1px solid var(--line);padding:10px 0;cursor:pointer" onclick="this.classList.toggle(\'open\')">'
     + '<b style="font-size:1.1rem">'+esc(ev.title)+'</b>'
-    + '<div class="evdetail sub" style="display:none;margin-top:4px">🕐 '+(showDate ? fmtDate(evDateStr(ev))+' ' : '')+evTimeStr(ev)
+    + '<div class="evdetail sub" style="margin-top:4px">🕐 '+(showDate ? fmtDate(evDateStr(ev))+' ' : '')+evTimeStr(ev)
     + (ev.location ? '<br>📍 '+esc(ev.location) : '') + '</div></div>';
 }
 function calShiftMonth(n){
@@ -3901,7 +3901,7 @@ function viewGcal(){
   }
   const selEvents = (byDay[calSel]||[]).slice().sort((a,b)=>a.start_at<b.start_at?-1:1);
   const upcoming = FAMEVENTS.filter(ev=>evDateStr(ev) >= today).slice(0,15);
-  let h = '<h2 style="margin:10px 0 2px">📅 カレンダー</h2><p class="sub">Googleカレンダーの予定を家族で見られます</p>';
+  let h = '<style>.evrow .evdetail{display:none}.evrow.open .evdetail{display:block}</style><h2 style="margin:10px 0 2px">📅 カレンダー</h2><p class="sub">Googleカレンダーの予定を家族で見られます</p>';
   if(!famEventsReady){
     h += '<div class="box"><b>⚠️ 準備中</b><p class="sub">Supabaseで calendar-tables.sql を1回実行すると、予定が表示されるようになります。</p></div>';
   }
