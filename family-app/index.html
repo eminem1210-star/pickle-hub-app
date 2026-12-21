@@ -160,6 +160,19 @@ table.dcal .dstamp{font-size:1.3rem;line-height:1.15}
 .dance-bar{background:rgba(255,255,255,.45);border-radius:999px;height:18px;overflow:hidden;margin-top:8px}
 .dance-bar>div{background:#fff;height:100%;border-radius:999px}
 .dance-praise{background:linear-gradient(135deg,#ffd43b,#ffa8a8);border-radius:18px;padding:20px 16px;margin:12px 0;text-align:center;font-size:1.45rem;font-weight:900;line-height:1.4}
+/* きょうの5ふんミッション（自主練の入口・大きいボタン） */
+.dm-card{background:linear-gradient(135deg,#7048e8,#f06595);color:#fff;border-radius:18px;padding:18px 16px;margin:12px 0}
+.dm-title{font-size:1.55rem;font-weight:900;line-height:1.35;margin:4px 0}
+.dm-how{background:rgba(255,255,255,.22);border-radius:12px;padding:10px 12px;font-size:1.05rem;font-weight:700;line-height:1.55}
+.dm-time{font-size:2.6rem;font-weight:900;text-align:center;line-height:1.15;margin:10px 0 2px;font-variant-numeric:tabular-nums}
+.dm-bar{background:rgba(255,255,255,.4);border-radius:999px;height:14px;overflow:hidden;margin:6px 0 12px}
+.dm-bar>div{background:#ffe066;height:100%;border-radius:999px;transition:width 1s linear}
+.dm-big{flex:1;min-height:62px;font-size:1.25rem;font-weight:900;border-radius:16px}
+.dm-done{background:#ffe066;color:#5f3dc4;border:3px solid #fff}
+.dm-feel{flex:1;min-height:58px;font-size:1rem;font-weight:900;border-radius:14px;background:rgba(255,255,255,.85);color:#333;border:3px solid transparent}
+.dm-feel.on{background:#fff;border-color:#ffe066;transform:scale(1.04)}
+.dm-cheer-btn{min-height:52px;font-size:1.02rem;font-weight:800;border-radius:999px;padding:8px 14px}
+.dm-cheer-item{background:#fff5f8;border:2px solid #ffc2d4;border-radius:12px;padding:9px 12px;margin:7px 0;font-size:1.02rem}
 /* ダンス クイック入力（開いてすぐ・プルダウン中心・大きめタップ領域） */
 .dance-quick{border:3px solid #f06595;background:#fff5f8}
 .dance-quick select,.dance-quick input,.dance-quick textarea{font-size:1.08rem;padding:14px 12px;min-height:54px}
@@ -2551,6 +2564,119 @@ let danceQuickType = 'lesson'; // クイック入力の種類: 'lesson' | 'pract
 let danceQuickDraft = null; // クイック入力の下書き（再描画で消えないよう保持）
 const DANCE_MINUTES = [5, 10, 15, 20, 30, 45, 60, 90]; // 家で練習の時間プルダウン
 let dancePraise = ''; // 保存直後に大きく出すほめ言葉
+// きょうの5ふんミッション（日替わり・えらびなおし可・途中でやめてもOK）
+const DANCE_MISSIONS = [
+  {e:'🌀', title:'あたま・かた アイソレーション', how:'あたまだけ ゆっくり よこに うごかそう。かたも 10かいずつ！'},
+  {e:'⬇️', title:'ダウンの リズム', how:'ひざを まげて「ドン」で しずむ。おんがくに あわせて 8かい × 4セット！'},
+  {e:'⬆️', title:'アップの リズム', how:'つまさきで「パン！」と のびる。かかとを あげて 8かい × 4セット！'},
+  {e:'👣', title:'ステップタッチ', how:'よこに 1ぽ、もどって 1ぽ。ては ぱちん！左右 10かいずつ！'},
+  {e:'🌪️', title:'ターン れんしゅう', how:'かべを みて、くるっと 1かい。とまれたら せいかい！左右 5かいずつ！'},
+  {e:'🎵', title:'すきな うたで フリー', how:'すきな うたを 1きょく、すきに おどって OK！まちがいは ないよ！'},
+  {e:'✋', title:'てぶり あそび', how:'てを たたいて、ひらいて、まわして。じぶんで ふりつけを つくろう！'},
+  {e:'🦶', title:'つまさき・かかと', how:'つまさき → かかとを こうごに ふむ。バランス とれるかな？'},
+];
+const DANCE_FEELINGS = [
+  {k:'tanoshii', e:'😊', label:'たのしかった'},
+  {k:'futsuu',   e:'😐', label:'ふつう'},
+  {k:'tsukareta',e:'😮‍💨', label:'つかれた'},
+];
+const DANCE_CHEERS = ['👏 すごい！', '💪 がんばってるね！', '💃 いっしょに おどろう！', '⭐ かっこよかったよ！'];
+let danceMissionOffset = 0;   // えらびなおし回数（日替わりミッションに足す）
+let danceMissionFeeling = ''; // きもちスタンプ（任意）
+let danceMissionRemain = 300; // タイマー残り秒
+let danceMissionElapsed = 0;  // タイマー経過秒
+let danceMissionTimer = null; // setInterval の id
+let danceMissionSaving = false;
+function danceMissionToday(){
+  const s = todayStr();
+  let h = 0; for(let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return DANCE_MISSIONS[(h + danceMissionOffset) % DANCE_MISSIONS.length];
+}
+function danceMissionPickAnother(){
+  danceMissionStopTimer();
+  danceMissionOffset++;
+  danceMissionRemain = 300; danceMissionElapsed = 0;
+  draw();
+}
+function danceMissionSetFeeling(k){ danceMissionFeeling = (danceMissionFeeling === k ? '' : k); draw(); }
+function danceMissionFmt(sec){ return Math.floor(sec / 60) + ':' + pad(sec % 60); }
+function danceMissionStopTimer(){
+  if(danceMissionTimer){ clearInterval(danceMissionTimer); danceMissionTimer = null; }
+}
+function danceMissionToggleTimer(){
+  if(danceMissionTimer){ danceMissionStopTimer(); draw(); return; }
+  if(danceMissionRemain <= 0){ danceMissionRemain = 300; danceMissionElapsed = 0; }
+  danceMissionTimer = setInterval(() => {
+    danceMissionElapsed++;
+    if(danceMissionRemain > 0) danceMissionRemain--;
+    const t = $('dm_time'), b = $('dm_bar');
+    if(t) t.textContent = danceMissionFmt(danceMissionRemain);
+    if(b) b.style.width = Math.round(danceMissionRemain / 300 * 100) + '%';
+    if(danceMissionRemain <= 0){
+      danceMissionStopTimer();
+      if(navigator.vibrate) navigator.vibrate([200, 100, 200]);
+      const m = $('dm_msg'); if(m) m.textContent = '🎉 5ふん たったよ！「できた！」を おしてね';
+      draw();
+    }
+  }, 1000);
+  draw();
+}
+async function danceMissionDone(){
+  if(danceMissionSaving) return;
+  danceMissionSaving = true;
+  danceMissionStopTimer();
+  const mis = danceMissionToday();
+  const minutes = danceMissionElapsed >= 30 ? Math.max(1, Math.round(danceMissionElapsed / 60)) : 5;
+  const feel = DANCE_FEELINGS.find(f => f.k === danceMissionFeeling);
+  const memo = 'きょうの5ふんミッション「' + mis.title + '」' + (feel ? ' きもち：' + feel.e + feel.label : '');
+  const row = dancePracticeRow(HID, MNAME, { date: todayStr(), minutes, memo });
+  const r = await sb.from('fam_dance_practice').insert(row);
+  danceMissionSaving = false;
+  if(r.error){ console.error(r.error); toast('ほぞんに しっぱいしました'); draw(); return; }
+  danceMissionRemain = 300; danceMissionElapsed = 0; danceMissionFeeling = '';
+  dancePraise = dancePickPraise(Math.floor(Math.random() * DANCE_PRAISES.length));
+  toast('きろく できたよ！⭐');
+  await loadDance();
+  window.scrollTo(0, 0);
+}
+async function danceCheerPost(msg){
+  const r = await sb.from('fam_notes').insert(noteRow(HID, MNAME, '💃ダンスおうえん：' + msg, 'pink'));
+  if(r.error){ console.error(r.error); toast('おうえんを おくれませんでした'); return; }
+  toast('おうえんを おくったよ 💌');
+  await loadNotes();
+  draw();
+}
+function danceMissionHtml(){
+  const mis = danceMissionToday();
+  const today = todayStr();
+  const doneToday = DANCEPRAC.some(x => String(x.practice_date).slice(0, 10) === today && String(x.memo || '').includes('ミッション'));
+  let h = '<div class="dm-card"><div style="font-weight:800">⭐ きょうの 5ふんミッション</div>'
+    + '<div class="dm-title">' + mis.e + ' ' + esc(mis.title) + '</div>'
+    + '<div class="dm-how">' + esc(mis.how) + '</div>'
+    + (doneToday ? '<div style="margin-top:8px;font-weight:800">✅ きょうは もう やったね！もう1かいでも OKだよ</div>' : '')
+    + '<div class="dm-time" id="dm_time">' + danceMissionFmt(danceMissionRemain) + '</div>'
+    + '<div class="dm-bar"><div id="dm_bar" style="width:' + Math.round(danceMissionRemain / 300 * 100) + '%"></div></div>'
+    + '<div id="dm_msg" style="text-align:center;font-weight:800;min-height:1.3em">' + (danceMissionRemain <= 0 ? '🎉 5ふん たったよ！「できた！」を おしてね' : 'とちゅうで やめても OKだよ') + '</div>'
+    + '<div class="row" style="margin-top:8px;flex-wrap:nowrap">'
+    + '<button class="dm-big" onclick="danceMissionToggleTimer()">' + (danceMissionTimer ? '⏸ とめる' : (danceMissionElapsed > 0 && danceMissionRemain > 0 ? '▶ つづける' : '▶ はじめる')) + '</button>'
+    + '<button class="dm-big dm-done" onclick="danceMissionDone()"' + (danceMissionSaving ? ' disabled' : '') + '>🎉 できた！</button></div>'
+    + '<div style="margin-top:14px;font-weight:800">きもちスタンプ（えらばなくても OK）</div>'
+    + '<div class="row" style="margin-top:6px;flex-wrap:nowrap">'
+    + DANCE_FEELINGS.map(f => '<button class="dm-feel' + (danceMissionFeeling === f.k ? ' on' : '') + '" onclick="danceMissionSetFeeling(\'' + f.k + '\')">' + f.e + '<br>' + f.label + '</button>').join('')
+    + '</div>'
+    + '<div class="row" style="margin-top:12px"><button class="g" style="min-height:50px;font-size:1.02rem;font-weight:800" onclick="danceMissionPickAnother()">🔀 べつの ミッションに する</button></div>'
+    + '</div>';
+  // かぞくからの おうえん（付箋 fam_notes のダンス関連を表示・定型ボタンで投稿）
+  const cheers = (typeof NOTES !== 'undefined' ? NOTES : []).filter(n => String(n.text || '').includes('ダンス')).slice(0, 3);
+  h += '<div class="box"><b>💌 かぞくからの おうえん</b>';
+  if(cheers.length){
+    h += cheers.map(n => '<div class="dm-cheer-item">' + esc(String(n.text).replace('💃ダンスおうえん：', '')) + ' <span class="sub">— ' + esc(n.member_name || '') + '</span></div>').join('');
+  } else {
+    h += '<p class="sub">まだ おうえんは ないよ。下のボタンで かぞくが おくれるよ。</p>';
+  }
+  h += '<div class="row" style="margin-top:8px">' + DANCE_CHEERS.map(c => '<button class="g dm-cheer-btn" onclick="danceCheerPost(\'' + c + '\')">' + c + '</button>').join('') + '</div></div>';
+  return h;
+}
 
 // [DANCELOGIC-START] 集計・レベル・バッジ・ストリーク計算（テスト対象／この範囲は外部ユーティリティに依存しない）
 // がんばりポイント = 記録1回 10点 + 練習1分 1点。スター = 記録の合計回数。
@@ -2689,8 +2815,9 @@ function viewDance(){
   if(dancePraise){
     h += '<div class="dance-praise">🎉 ' + esc(dancePraise) + '<div style="margin-top:10px"><button class="g" onclick="dancePraise=\'\';draw()">とじる</button></div></div>';
   }
+  h += danceMissionHtml();
   h += '<div class="dance-hero"><div style="font-weight:700">いまのレベル</div><div class="lv">Lv.' + lv.lv + ' ' + esc(lv.title) + '</div>'
-    + '<div style="font-size:1.05rem;font-weight:800">⭐ スター ' + stats.sessions + 'こ　🔥 ' + (streak > 0 ? streak + '日 れんぞく記録中！' : '今日から記録をはじめよう！') + '</div>'
+    + '<div style="font-size:1.05rem;font-weight:800">⭐ スター ' + stats.sessions + 'こ' + (streak > 0 ? '　🔥 ' + streak + '日 れんぞく きろく中！' : '　きょう やってみよう！') + '</div>'
     + (lv.nextLv
       ? '<div class="dance-bar"><div style="width:' + Math.round(lv.ratio * 100) + '%"></div></div><div style="margin-top:6px;font-weight:700">つぎの Lv.' + lv.nextLv + '「' + esc(lv.nextTitle) + '」まで あと ' + lv.remain + ' ポイント</div>'
       : '<div style="margin-top:8px;font-weight:800">👑 さいこうレベル たっせい！すごい！</div>')
