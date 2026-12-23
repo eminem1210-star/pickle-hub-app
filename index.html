@@ -1788,9 +1788,9 @@ async function eventPaddleRespond(eventId,choice){
 }
 
 /* 管理者自身の名前（名簿から選択・端末に保存） */
-function adminSelfName(){if(ROLE!=="admin")return "";let n="";try{n=localStorage.getItem("ph_admin_self")||""}catch(e){}return (S.members||[]).some(m=>m.n===n)?n:""}
+function adminSelfName(){if(ROLE!=="admin")return "";let n="";try{n=localStorage.getItem("ph_admin_self")||""}catch(e){}if(n==="オーレン")return "";return (S.members||[]).some(m=>m.n===n)?n:""}
 function setAdminSelf(n){try{localStorage.setItem("ph_admin_self",n||"")}catch(e){}draw()}
-function adminSelfPicker(){if(ROLE!=="admin")return "";const cur=adminSelfName();return `<div class="box" style="margin:10px 0"><label>あなたの名前（管理者として回答）</label><select style="width:100%;min-height:52px;font-size:16px" onchange="setAdminSelf(this.value)"><option value="">名簿から選んでください</option>${memberOptions(cur)}</select>${cur?"":'<p class="sub" style="margin:6px 0 0">名前を選ぶと、各イベントで「参加する／参加しない」を回答できます。</p>'}</div>`}
+function adminSelfPicker(){if(ROLE!=="admin")return "";const cur=adminSelfName();const opts=(S.members||[]).filter(m=>m.n!=="オーレン").map(m=>`<option value="${esc(m.n)}" ${m.n===cur?"selected":""}>${esc(m.n)}</option>`).join("");const sel=`<select style="width:100%;min-height:52px;font-size:16px" onchange="setAdminSelf(this.value)"><option value="">名簿から選んでください</option>${opts}</select>`;if(cur)return `<details style="margin:6px 0"><summary class="sub" style="cursor:pointer;padding:6px 2px">回答する名前: <b>${esc(cur)}</b>（変更）</summary><div class="box" style="margin:6px 0"><label>あなたの名前（管理者として回答）</label>${sel}</div></details>`;return `<div class="box" style="margin:10px 0"><label>あなたの名前（管理者として回答）</label>${sel}<p class="sub" style="margin:6px 0 0">名前を選ぶと、各イベントで「参加する／参加しない」を回答できます。</p></div>`}
 async function respondEvent(eventId,status){
 const event=(S.events||[]).find(i=>i.id===eventId);if(!event){alert("ログインし直してください");return}
 if(ROLE==="admin"){
