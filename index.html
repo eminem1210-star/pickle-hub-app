@@ -1312,9 +1312,9 @@ async function deleteOwnPost(i){const p=S.posts[i];if(!p||!(ROLE==="admin"||p.by
 /* ---------- クラブ ---------- */
 function cl(){
 const due=S.members.reduce((a,m)=>a+(m.paid?1:0),0);
-return `<span class="badge">MEMBERS</span><h1>メンバー</h1>${ROLE==="admin"?'<p class="sub">クラブのメンバーを確認できます。出欠の変更・会費の管理は管理者が行います。</p>':'<p class="sub">クラブの仲間の一覧です。</p>'}
+return `<span class="badge">MEMBERS</span><h1>メンバー</h1>${ROLE==="admin"?'<p class="sub">クラブのメンバーを確認できます。出欠の変更・会費の管理は管理者が行います。</p>':'<p class="sub">名前をタップすると、その人のプロフィールとマイギアが見られます。</p>'}
 ${ROLE==="admin"?`<div class="box"><div style="font-weight:700;margin-bottom:8px">会費納入: ${due} / ${S.members.length}人 完了</div></div>`:""}
-<div class="box">${S.members.map((m,i)=>`<div class="row" style="justify-content:space-between;border-bottom:2px solid var(--ln);padding:8px 0"><span style="font-weight:700;display:flex;align-items:center;gap:8px">${memberIcon(m.n)}<span>${esc(m.n)}</span></span>
+<div class="box">${S.members.map((m,i)=>`<div class="row" style="justify-content:space-between;border-bottom:2px solid var(--ln);padding:8px 0"><button type="button" class="g" style="font-weight:700;display:flex;align-items:center;gap:8px;min-height:48px;padding:6px 12px" onclick="openProfile(${jsArg(m.n)})">${memberIcon(m.n)}<span>${esc(m.n)}</span><small>プロフィール ›</small></button>
 <div class="row" style="margin:0">${ROLE==="admin"?`<button class="${m.at?"":"g"}" onclick="setAttendance(${i})" style="font-size:12px;padding:6px 10px">${m.at?"出席":"欠席"}</button>`:""}
 ${ROLE==="admin"?`<button class="${m.paid?"":"g"}" onclick="toggleMemberPaid(${i})" style="font-size:12px;padding:6px 10px">${m.paid?"会費済":"未納"}</button>`:""}
 </div></div>`).join("")||'<p class="sub" style="margin:0">メンバーがいません</p>'}</div>
@@ -2305,7 +2305,7 @@ if(!n){alert("パドル名を入れてください");return}if(w!==""&&!(+w>=5&&
 try{await rpc("gear_save",{p_id:null,p_paddle:n,p_brand:b||null,p_weight:w===""?null:+w,p_image:GRIMG||null});GRIMG="";Object.keys(EPADDLE).forEach(k=>delete EPADDLE[k]);["gr_name","gr_brand","gr_w"].forEach(i=>{const e=$(i);if(e)e.value=""});delete GEAR[ME];toast("ギアを登録しました 🎒");fillGear(true)}
 catch(e){alert(String(e.message||"").includes("limit")?"登録できるのは12件までです":"登録できませんでした")}}
 function gearDel(id){ask("このギアを削除します。よろしいですか？",async()=>{try{await rpc("gear_delete",{p_id:id});delete GEAR[ME];Object.keys(EPADDLE).forEach(k=>delete EPADDLE[k]);fillGear(true)}catch(e){alert("削除できませんでした")}})}
-function gr(){const others=S.members.filter(m=>m.n!==ME);return `<span class="badge">LOCKER</span><h1>マイギア</h1><p class="sub">愛用のパドルを登録すると、他のメンバーも見られます。</p>${ME?`<h2>🎒 あなたのギア</h2>${gearBox(ME,true)}`:'<p class="sub">メンバーでログインすると登録できます。</p>'}<h2>👥 みんなのギア</h2>${others.length?others.map(m=>`<div class="box"><b style="display:flex;align-items:center;gap:8px">${memberIcon(m.n,28)}${esc(m.n)}</b>${gearBox(m.n,false)}</div>`).join(""):'<p class="sub">他のメンバーはまだいません。</p>'}` }
+function gr(){const others=S.members.filter(m=>m.n!==ME);return `<span class="badge">LOCKER</span><h1>マイギア</h1><p class="sub">愛用のパドルを登録すると、他のメンバーも見られます。</p>${ME?`<h2>🎒 あなたのギア</h2>${gearBox(ME,true)}`:'<p class="sub">メンバーでログインすると登録できます。</p>'}<h2>👥 みんなのギア</h2>${others.length?others.map(m=>`<div class="box"><button type="button" class="g" style="display:flex;align-items:center;gap:8px;min-height:48px;padding:6px 12px;font-weight:700" onclick="openProfile(${jsArg(m.n)})">${memberIcon(m.n,28)}${esc(m.n)}<small>プロフィール ›</small></button>${gearBox(m.n,false)}</div>`).join(""):'<p class="sub">他のメンバーはまだいません。</p>'}` }
 /* キャンセル待ち */
 const waitTs=v=>+String(v).split(":")[1]||0;
 /* ---------- Pop Style：ホーム・ルールQ&A・デモ・スコア記録・ブラケット・実績 ---------- */
@@ -2313,22 +2313,33 @@ const LVL_LABEL={all:"全レベル",b:"🌱 BEGINNER",i:"⚡ INTERMEDIATE",a:"�
 const levelStamp=r=>r<3?"🌱 BEGINNER":r<4?"⚡ INTERMEDIATE":"🔥 ADVANCED";
 let HF={d:"all",l:"all",o:false};
 function heroBlock(login){return `<div class="box hero home-hero"><div class="home-brand" style="display:flex;align-items:center;justify-content:space-between;gap:8px"><div class="logo" role="heading" aria-level="1">PICKLE HUB<small>ピックルハブ</small></div>${mon(QK[dnum()%4],76)}</div><h1 class="home-title" style="font-size:clamp(22px,5vw,30px);line-height:1.3;margin:12px 0 6px">ピックルボールを、もっと気軽に。</h1><p class="lead">地域の仲間とつながって、練習会やイベントに参加しよう。</p><div class="home-actions" style="display:grid;grid-template-columns:1fr;gap:8px;margin-top:14px"><button onclick="(document.getElementById('pickle_signup')||document.getElementById('home_events'))?.scrollIntoView({behavior:'smooth',block:'start'})" style="min-height:58px;font-size:1.08rem">🏓 体験会に申し込む（ログイン不要）</button><button class="g" onclick="(document.getElementById('public_events')||document.getElementById('home_events'))?.scrollIntoView({behavior:'smooth',block:'start'})" style="min-height:50px">📅 イベントを探す</button></div><p class="catch">はじめての方も、まずは気軽にイベントをチェック！🎾</p>${login?'<div class="hero-btns"><button onclick="document.getElementById(\'lgbox\').scrollIntoView({behavior:\'smooth\',block:\'start\'})">🔑 メンバーのログインはこちら ▼</button></div>':""}</div>`}
-function sessionCard(e,me){const c=eventCounts(e),cap=+e.capacity||0,left=cap?Math.max(0,cap-c.yes.length):null,r=e.responses&&e.responses[me],lv=e.level||"all",full=cap&&left===0&&r!=="yes",fee=e.dues&&+e.dues.amount>0?+e.dues.amount:0;
-const stk=(left!=null&&left>0&&left<=2?`<span class="stk">✦ 残り${left}枠！</span>`:"")+(lv==="b"?`<span class="stk r">初参加大歓迎 🌱</span>`:"")+(full?`<span class="stk">満員 🈵</span>`:"");
-return `<div class="box scard">${stk}<div class="row" style="justify-content:space-between;margin:0"><h2 style="margin:0">${esc(e.title)}</h2><span class="lvl">${LVL_LABEL[lv]||""}</span></div>
-<p class="sub" style="margin:8px 0">📅 ${esc(e.date)} ${esc(evTime(e))}<br>📍 ${esc(e.place||"")}${fee?`<br>💴 会費 ${fee.toLocaleString()}円`:""}</p>
-<div class="row" style="justify-content:space-between;margin:0"><b>👥 参加 ${c.yes.length}${cap?`/${cap}`:""}人</b><span class="sub" style="margin:0">不参加 ${c.no.length}人・未回答 ${c.unanswered.length}人</span></div>${me?`<p class="sub" style="margin:8px 0 4px">あなたの回答: <b>${r==="yes"?"参加":r==="no"?"不参加":String(r||"").startsWith("wait")?"キャンセル待ち":"未回答"}</b>（あとから変更できます）</p><div class="row" style="margin:4px 0 0">${String(r||"").startsWith("wait")?"":`<button class="${r==="yes"?"":"g"}" style="flex:1;min-height:56px;font-size:16px" onclick="respondEvent(${jsArg(e.id)},'yes')">${full?"⏳ キャンセル待ち":r==="yes"?"✓ 参加する":"参加する"}</button>`}<button class="${r==="no"?"":"g"}" style="flex:1;min-height:56px;font-size:16px" onclick="respondEvent(${jsArg(e.id)},'no')">${String(r||"").startsWith("wait")?"キャンセル待ちをやめる":r==="no"?"✓ 参加しない":"参加しない"}</button></div>`:""}</div>`}
+function evDateJa(d){const m=String(d||"").match(/^(\d{4})-(\d{2})-(\d{2})$/);if(!m)return d||"日程未定";const dt=new Date(+m[1],+m[2]-1,+m[3]);return `${+m[2]}月${+m[3]}日（${"日月火水木金土"[dt.getDay()]}）`}
+function nameChip(n){return `<button type="button" class="g" style="min-height:40px;padding:6px 12px;border-radius:999px;font-size:15px" onclick="openProfile(${jsArg(n)})">${memberIcon(n,22)} ${esc(n)}</button>`}
+function openProfile(name){const d=document.createElement("div");d.id="dg";d.innerHTML=`<div class="box" style="max-height:90vh;overflow:auto">${profileCard(name,false,true)}<h2>🎒 マイギア</h2>${gearBox(name,name===ME)}<div class="row"><button class="g" id="c" style="width:100%;min-height:52px">とじる</button></div></div>`;document.body.appendChild(d);fillGear();d.querySelector("#c").onclick=()=>d.remove();d.onclick=e=>{if(e.target===d)d.remove()}}
+function sessionCard(e,me,big){const c=eventCounts(e),cap=+e.capacity||0,left=cap?Math.max(0,cap-c.yes.length):null,r=e.responses&&e.responses[me],full=cap&&left===0&&r!=="yes",fee=e.dues&&+e.dues.amount>0?+e.dues.amount:(+e.fee>0?+e.fee:0);
+const wait=String(r||"").startsWith("wait");
+return `<div class="box scard" style="${big?"border:3px solid var(--ink)":""}">
+<p style="margin:0;font-size:${big?"1.15rem":"1rem"};font-weight:900">📅 ${esc(evDateJa(e.date))} ${esc(evTime(e))}</p>
+<h2 style="margin:4px 0;font-size:${big?"1.5rem":"1.2rem"}">${esc(e.title)}</h2>
+<p style="margin:4px 0;font-size:1.05rem">📍 ${esc(e.place||"場所は未定")}${fee?`<br>💴 参加費 ${fee.toLocaleString()}円`:""}${cap?`<br>👥 定員 ${cap}人${left>0?`（あと${left}人）`:"（満員）"}`:""}</p>
+${e.details?`<p class="sub" style="white-space:pre-wrap;margin:6px 0">${esc(e.details)}</p>`:""}
+<div style="margin:10px 0"><b>来る人（${c.yes.length}人）</b>${c.yes.length?`<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">${c.yes.map(m=>nameChip(m.n)).join("")}</div>`:'<p class="sub" style="margin:4px 0">まだいません。最初の1人になりませんか？</p>'}
+${c.wait.length?`<p class="sub" style="margin:8px 0 0">キャンセル待ち ${c.wait.length}人：${c.wait.map(m=>esc(m.n)).join("、")}</p>`:""}
+<p class="sub" style="margin:6px 0 0">参加しない ${c.no.length}人・まだ答えていない ${c.unanswered.length}人</p></div>
+${me?`<p style="margin:8px 0 4px">あなたの答え: <b>${r==="yes"?"参加する":r==="no"?"参加しない":wait?"キャンセル待ち":"まだ答えていません"}</b></p><div class="row" style="margin:4px 0 0">${wait?"":`<button class="${r==="yes"?"":"g"}" style="flex:1;min-height:60px;font-size:17px" onclick="respondEvent(${jsArg(e.id)},'yes')">${full?"⏳ キャンセル待ちに入る":r==="yes"?"✓ 参加する":"参加する"}</button>`}<button class="${r==="no"?"":"g"}" style="flex:1;min-height:60px;font-size:17px" onclick="respondEvent(${jsArg(e.id)},'no')">${wait?"キャンセル待ちをやめる":r==="no"?"✓ 参加しない":"参加しない"}</button></div>${r==="yes"?`<div class="event-paddle" data-mode="member" data-event-id="${esc(e.id)}"><p class="sub">🏓 パドル状況を確認中…</p></div>`:""}`:'<p class="sub">参加する／しないを答えるには、上の「あなたの名前」を選んでください。</p>'}
+</div>`}
 function uniqueEvents(events){const seen=new Set();return events.filter(e=>{const norm=v=>String(v||"").trim().toLocaleLowerCase().replace(/[ 　]+/g," ");const parts=[norm(e.date),norm(e.time),norm(e.place),norm(e.title)];const key=parts.some(Boolean)?"event|"+parts.join("|"):"id|"+norm(e.id);if(seen.has(key))return false;seen.add(key);return true})}
 function homeTab(){
-const t=localDateKey(),wk=new Date();wk.setDate(wk.getDate()+7);const wkk=localDateKey(wk);
-let evs=uniqueEvents(S.events||[]).filter(e=>(e.date||"")>=t).sort((a,b)=>(a.date||"").localeCompare(b.date||"")||(a.time||"").localeCompare(b.time||""));
-if(HF.d==="today")evs=evs.filter(e=>e.date===t);if(HF.d==="week")evs=evs.filter(e=>e.date<=wkk);
-if(HF.l!=="all")evs=evs.filter(e=>(e.level||"all")==="all"||e.level===HF.l);
-if(HF.o)evs=evs.filter(e=>!(+e.capacity)||eventCounts(e).remaining>0);
-const chip=(l,on,fn)=>`<button class="fchip ${on?"on":""}" aria-pressed="${on}" onclick="${fn};draw()">${l}</button>`;
-return `${heroBlock()}<div id="today_access" class="box" style="margin:10px 0 14px;padding:12px 16px"><div class="row" style="justify-content:space-between;align-items:center"><b>📊 本日のアクセス</b><span class="sub">集計中…</span></div></div>${pendBanner()}
-<section class="home-section" id="home_events"><div class="home-section-head"><h2>📅 参加できるイベント</h2><span class="sub">日程・場所・参加条件を確認できます</span></div><div class="hscroll">${[["all","すべて"],["today","今日"],["week","今週"]].map(([k,l])=>chip(l,HF.d===k,`HF.d='${k}'`)).join("")}</div><div class="hscroll" style="padding-top:0">${[["all","全レベル"],["b","🌱 初心者"],["i","⚡ 中級"],["a","🔥 上級"]].map(([k,l])=>chip(l,HF.l===k,`HF.l='${k}'`)).join("")}${chip("🟢 空きあり",HF.o,"HF.o=!HF.o")}</div>${(ROLE==="admin"?adminSelfPicker():"")+evs.map(e=>sessionCard(e,ROLE==="admin"?adminSelfName():ME)).join("")||mnote("orange","現在、条件に合うイベントはありません。別の日程や条件も確認してみてください。")}</section>
-${ROLE==="member"||ROLE==="admin"?'<section class="home-section"><div class="home-section-head"><h2>🎾 今日の練習を記録</h2><span class="sub">対戦ペアづくり・スコア入力はこちら</span></div><button style="width:100%;min-height:58px" onclick="go(\'se\')">対戦セッションを始める →</button></section>':""}
+const t=localDateKey();
+const evs=uniqueEvents(S.events||[]).filter(e=>(e.date||"")>=t).sort((a,b)=>(a.date||"").localeCompare(b.date||"")||(a.time||"").localeCompare(b.time||""));
+const me=ROLE==="admin"?adminSelfName():ME;
+const quick=`<div class="tiles" style="margin:14px 0">${[["bd","💬","掲示板","みんなの連絡"],["cl","👥","メンバー","仲間のプロフィール"],["gr","🎒","マイギア","自分とみんなのパドル"],["events","📅","イベント一覧","全部の予定"]].map(([k,e2,t2,d2])=>`<button class="tile" onclick="go('${k}')" style="min-height:76px"><span class="te">${e2}</span><b>${t2}</b><small>${d2}</small></button>`).join("")}</div>`;
+return `${pendBanner()}<section id="home_events">
+${ROLE==="admin"?adminSelfPicker():""}
+${evs.length?`<h2 style="margin:6px 0">🏓 次のイベント</h2>${sessionCard(evs[0],me,true)}${evs.length>1?`<h2 style="margin:16px 0 6px">その後のイベント</h2>${evs.slice(1).map(e=>sessionCard(e,me,false)).join("")}`:""}`:mnote("orange","今のところ、予定されているイベントはありません。決まったらここに出ます。")}
+</section>
+${quick}
+${ROLE==="member"||ROLE==="admin"?'<button class="g" style="width:100%;min-height:52px" onclick="go(\'se\')">🎲 当日の対戦・スコアはこちら</button>':""}
 ${topExtras()}`}
 /* ルールQ&A（ポップなモーダル） */
 const QA=[
