@@ -628,6 +628,7 @@ async function startApp(){
   }
   clearTimeout(window.__phBootWatchdog);window.__phBootStage="ホーム画面表示完了";
   try{ga("login",{method:ROLE==="admin"?"admin":"member"});trackPage();syncStart()}catch(e){console.error("post-login setup failed",e)}
+  syncSharedMembers();
   if(!pollTimer){pollTimer=setInterval(poll,5000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)poll()})}
 }
 async function refreshRows(notify){
@@ -664,6 +665,21 @@ async function loadPublicEvents(){
  }catch(error){console.error('public events load failed',error);root.innerHTML='<p class="sub">公開イベントを読み込めませんでした。時間をおいて再読み込みしてください。</p>';}
 }
 
+// ログイン済みメンバーを共有メンバーDB(pickle_members)へ同期（失敗してもログインを壊さない）
+async function syncSharedMembers(){
+  try{
+    const names = ROLE==="admin" ? (S.members||[]).map(m=>m&&m.n).filter(Boolean)
+                : (ROLE==="member"&&ME ? [ME] : []);
+    if(!names.length) return;
+    let done=[]; try{done=JSON.parse(localStorage.getItem("ph_shared_synced")||"[]")}catch(e){}
+    const todo=[...new Set(names.map(n=>String(n).trim().slice(0,30)).filter(Boolean))].filter(n=>!done.includes(n));
+    if(!todo.length) return;
+    const rows=todo.map(n=>({nickname:n,level:"初心者",visit_type:"リピート",channel:"その他",rental:false,announce_ok:false,source:"hub-login"}));
+    const r=await supabaseClient.from("pickle_members").insert(rows);
+    if(r.error) throw r.error;
+    try{localStorage.setItem("ph_shared_synced",JSON.stringify([...done,...todo].slice(-500)))}catch(e){}
+  }catch(e){console.warn("shared member sync skipped",e)}
+}
 async function pickleSignup(){
   const msg=document.getElementById('ps_msg'),btn=document.getElementById('ps_btn');
   const nick=(document.getElementById('ps_nick').value||'').trim();
