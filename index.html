@@ -730,13 +730,13 @@ async function showLogin(msg="",invite=""){
   const old=document.getElementById("login");if(old)old.remove();
   const d=document.createElement("div");d.id="login";
   d.style.cssText="position:fixed;inset:0;width:auto;height:auto;z-index:60;background:var(--bg);overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:calc(env(safe-area-inset-top,0px) + 24px) max(16px,env(safe-area-inset-left,0px)) calc(env(safe-area-inset-bottom,0px) + 24px) max(16px,env(safe-area-inset-right,0px))";
-  d.innerHTML=`<main>${heroBlock(true)}<section id="next_event" class="box" style="margin:10px 0 14px;border:3px solid var(--ink)"><span class="badge">NEXT</span><h2 style="margin:6px 0">🏓 次回の体験会</h2><p class="sub">読み込み中…</p></section><div class="box" style="margin:10px 0 14px;border:2px solid var(--ink)"><span class="badge">WELCOME</span><h2 style="margin:6px 0">はじめてでも、気軽に楽しめる！🏓</h2><div class="tiles"><div class="tile"><span class="te">🌱</span><b>初心者歓迎</b><small>ルールや練習からスタート</small></div><div class="tile"><span class="te">🤝</span><b>仲間とつながる</b><small>イベント・練習会で交流</small></div><div class="tile"><span class="te">🏆</span><b>上達を楽しむ</b><small>試合・スコア・レベルを記録</small></div></div><p class="sub" style="margin-bottom:8px">アプリのスコアお試しは無料です（体験会の参加費とは別です）。スコア操作やルールを試してみましょう。</p><div class="grid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:10px 0"><button type="button" onclick="openDemo()" style="min-height:58px;background:#FDE047;color:#111;border:2px solid #111;font-weight:900">🏓 スコアをお試し</button><button type="button" class="g" onclick="openRules()" style="min-height:58px;border:2px solid #111;font-weight:900">📖 ルールを見てみる</button></div><p class="sub" style="margin:4px 0 12px">アプリのお試しは無料で、記録されません。体験会に参加する場合は、各イベントに表示された参加費がかかります。</p><a href="#lgbox" style="display:block;text-align:center;padding:12px;background:var(--ink);color:var(--bg);font-weight:900;border-radius:12px;text-decoration:none">体験して気に入ったら、メンバー登録・ログインはこちら ↓</a></div>
+  d.innerHTML=`<main>${heroBlock(true)}<section id="next_event" class="box" style="margin:10px 0 14px;border:3px solid var(--ink)"><span class="badge">NEXT</span><h2 style="margin:6px 0">🏓 次回の体験会</h2><p class="sub">読み込み中…</p></section><div class="box" style="margin:10px 0 14px;border:2px solid var(--ink)"><span class="badge">WELCOME</span><h2 style="margin:6px 0">はじめてでも、気軽に楽しめる！🏓</h2><div class="tiles"><div class="tile"><span class="te">🌱</span><b>初心者歓迎</b><small>ルールや練習からスタート</small></div><div class="tile"><span class="te">🤝</span><b>仲間とつながる</b><small>イベント・練習会で交流</small></div><div class="tile"><span class="te">🏆</span><b>上達を楽しむ</b><small>みんなで楽しく上達</small></div></div><p class="sub" style="margin-bottom:8px">まずはルールを見て、体験会の雰囲気をつかんでみましょう。</p><div style="margin:10px 0"><button type="button" class="g" onclick="openRules()" style="width:100%;min-height:52px;border:2px solid #111;font-weight:900">📖 ルールを見てみる</button></div><p class="sub" style="margin:4px 0 12px">体験会に参加する場合は、各イベントに表示された参加費がかかります。<button type="button" class="g" onclick="openDemo()" style="font-size:12px;padding:4px 10px;opacity:.75;margin-left:6px">スコアをお試し</button></p><a href="#lgbox" style="display:block;text-align:center;padding:12px;background:var(--ink);color:var(--bg);font-weight:900;border-radius:12px;text-decoration:none">体験して気に入ったら、メンバー登録・ログインはこちら ↓</a></div>
 <section class="box" style="margin:12px 0;border:2px solid var(--ink)">
 <span class="badge">FIRST STEP</span>
 <h2 style="margin:6px 0 10px">はじめての方へ</h2>
 <p style="margin:0 0 12px;font-weight:800">見るだけでも大丈夫。自分のペースで始められます。</p>
 <div style="display:grid;gap:10px">
-<div style="display:flex;gap:10px;align-items:flex-start"><span style="font-size:25px">①</span><div><b>まずはアプリを無料でお試し</b><div class="sub">スコアお試しやルールを見て、ピックルボールを知ろう（体験会の参加費とは別です）。</div></div></div>
+<div style="display:flex;gap:10px;align-items:flex-start"><span style="font-size:25px">①</span><div><b>まずはルールを見てみる</b><div class="sub">ピックルボールの基本を知ってから、気軽に申し込めます。</div></div></div>
 <div style="display:flex;gap:10px;align-items:flex-start"><span style="font-size:25px">②</span><div><b>体験会に申し込む</b><div class="sub">ログイン不要。ニックネームだけで申し込めます。</div></div></div>
 <div style="display:flex;gap:10px;align-items:flex-start"><span style="font-size:25px">③</span><div><b>招待コードでメンバー登録</b><div class="sub">管理者から案内された招待コードで登録できます。</div></div></div>
 </div>
@@ -866,18 +866,21 @@ async function loadTodayAccess(){
 function trackPage(){trackVisit("/"+tab);if(_gaLast===tab)return;_gaLast=tab;const base=(window.__gaLoc||location.href).split("?")[0].split("#")[0];
 ga("page_view",{page_title:(TITLES[tab]||ROOTN[tab]||"ホーム")+" | PICKLE HUB",page_path:"/"+tab,page_location:base+"#/"+tab})}
 const MAIN=["hm","se","events","bd","mo"];
+const MEMBER_TABS=[["hm","<span class=ni>🏠</span>ホーム"],["cl","<span class=ni>👥</span>メンバー"],["events","<span class=ni>📅</span>イベント募集"],["bd","<span class=ni>💬</span>掲示板"],["mo","<span class=ni>☰</span>メニュー"]];
+function tabsFor(){return ROLE==="admin"?TABS:MEMBER_TABS}
+function isMainTab(t){return tabsFor().some(([k])=>k===t)}
 const TITLES={ev:"大会モード",sc:"スコア記録",cl:"メンバー",co:"仲間・募集",nt:"通知",pf:"プロフィール",pr:"練習ドリル",eq:"用具の貸出",rules:"ルール",lv:"ランキング・レベル",ap:"試合の承認",rh:"レーティングのしくみ",th:"見た目の設定",bz:"管理者",gr:"マイギア",vn:"会場カタログ"};
 const ROOTN={hm:"ホーム",se:"セッション",events:"イベント募集",bd:"掲示板",mo:"メニュー"};
 let ROOT="hm";
 const ADMIN_ONLY=["ev","sc","lv","ap","eq","vn","rh"];
 function go(t){if(ROLE!=="admin"&&ADMIN_ONLY.includes(t))t="mo";if(t===tab)return;if(t==="bz"&&tab!=="bz")S.adminSheet="menu";if(tab==="bz"&&t!=="bz")adminSetupCodeDisplay=null;if(t!=="pf")profilePhotoDraft="";
-ROOT=MAIN.includes(t)?t:(MAIN.includes(tab)?tab:ROOT);tab=t;
+ROOT=isMainTab(t)?t:(isMainTab(tab)?tab:ROOT);tab=t;
 try{history.pushState({t,root:ROOT,d:((history.state&&history.state.d)||0)+1},"")}catch(e){}trackPage();draw()}
-function navBack(){if(history.state&&history.state.d>0){history.back();return}tab=MAIN.includes(ROOT)?ROOT:"hm";draw()}
+function navBack(){if(history.state&&history.state.d>0){history.back();return}tab=isMainTab(ROOT)?ROOT:"hm";draw()}
 window.addEventListener("popstate",e=>{const st=e.state;if(st&&st.t){tab=st.t;ROOT=st.root||"hm";trackPage();draw()}});
 try{history.replaceState({t:tab,root:"hm",d:0},"")}catch(e){}
 function topBar(){
-const sub=!MAIN.includes(tab);
+const sub=!isMainTab(tab);
 return `<header class="topbar"><div class="tb-brand">🏓 PICKLE HUB</div>${sub?'<button class="g tb-ic" onclick="navBack()">← 戻る</button>':`<div class="tb-path">${esc(ME||"地域クラブ")}</div>`}</header>`
 }
 function draw(){
@@ -898,7 +901,7 @@ if(tab=="bd")markSeen("bd");
 if(tab=="pf"&&profileSessionName)markSeen("dm");
 if(tab=="nt")markSeen("nt");
 const u=unread(),dot=' <span style="color:var(--dg)" aria-label="未読あり">●</span>';
-$("nav").innerHTML=TABS.map(([k,n])=>`<button role="tab" aria-selected="${k===(MAIN.includes(tab)?tab:ROOT)}" onclick="go('${k}')">${n}${(k==="bd"&&u.bd)||(k==="mo"&&(u.dm||u.nt))?dot:""}</button>`).join("");
+$("nav").innerHTML=tabsFor().map(([k,n])=>`<button role="tab" aria-selected="${k===(isMainTab(tab)?tab:ROOT)}" onclick="go('${k}')">${n}${(k==="bd"&&u.bd)||(k==="mo"&&(u.dm||u.nt))?dot:""}</button>`).join("");
 keepRes(_keep);
 if(lastTab!=tab){window.scrollTo(0,0);lastTab=tab}}
 
@@ -1742,7 +1745,7 @@ const full=event.capacity&&counts.yes.length>=event.capacity&&response!=="yes",w
 const controls=memberName?`<p class="sub">${memberIcon(memberName,24)} ${esc(memberName)}の回答: ${response==="yes"?"参加":response==="no"?"不参加":waiting?`キャンセル待ち（${wpos}番目）`:"未回答"}</p>${duesNote(event,memberName,response)}${response==="yes"?`<div class="event-paddle" data-mode="member" data-event-id="${esc(event.id)}"><p class="sub">🏓 パドル状況を確認中…</p></div>`:""}<div class="row">${waiting?"":`<button class="${response==="yes"?"":"g"}" style="flex:1;min-height:56px;font-size:16px" onclick="respondEvent(${jsArg(event.id)},'yes')">${full?"⏳ キャンセル待ちに入る":response==="yes"?"✓ 参加中":"参加する"}</button>`}<button class="${response==="no"?"":"g"}" style="flex:1;min-height:56px;font-size:16px" onclick="respondEvent(${jsArg(event.id)},'no')">${waiting?"キャンセル待ちをやめる":response==="no"?"✓ 不参加":"参加しない"}</button></div>${full&&!waiting?'<p class="sub">定員に達しています。「キャンセル待ち」に入ると、空きが出たとき早い順に自動で繰り上がります。</p>':""}${waiting?'<p class="sub">空きが出たら、早く並んだ順に自動で繰り上がります。</p>':""}`:'<p class="sub">参加予定メンバーと人数を表示しています。参加可否を回答するにはログインしてください。</p>';
 const memberList=(items,empty)=>items.map(member=>`${memberIcon(member.n,24)} ${esc(member.n)}`).join("、")||empty;
 const responseLists="";
-return `<div class="box"><div class="row" style="justify-content:space-between"><h2 style="margin:0">${esc(event.title)}</h2><span class="sub">${esc(event.date)} ${esc(evTime(event))}</span></div><p><b>場所:</b> ${esc(event.place)}</p>${event.promoText?`<p style="white-space:pre-wrap;font-weight:600">${esc(event.promoText)}</p>`:""}${event.details?`<p style="white-space:pre-wrap">${esc(event.details)}</p>`:""}<div class="row" style="gap:6px;flex-wrap:wrap">${event.onePersonOK?'<span class="chip">一人参加OK</span>':""}${event.beginnerWelcome||event.level==="b"?'<span class="chip">初心者歓迎</span>':""}${event.rentalAvailable?'<span class="chip">道具貸出あり</span>':""}</div><div class="row"><span>参加 <b>${counts.yes.length}</b>人</span><span>不参加 <b>${counts.no.length}</b>人</span><span>未回答 <b>${counts.unanswered.length}</b>人</span>${counts.wait.length?`<span>キャンセル待ち <b>${counts.wait.length}</b>人</span>`:""}${event.capacity?`<span>定員 ${event.capacity}人 / 残り ${counts.remaining}人</span>`:""}</div>${responseLists}${controls}<div class="row"><button class="g" onclick="openEventMatches(${jsArg(event.id)})">🏟️ 試合・スコアを見る</button>${gcalBtn(event)}</div>${EVENT_MATCH_ACTIVE===event.id?eventMatchPanel(event):""}</div>`
+return `<div class="box"><div class="row" style="justify-content:space-between"><h2 style="margin:0">${esc(event.title)}</h2><span class="sub">${esc(event.date)} ${esc(evTime(event))}</span></div><p><b>場所:</b> ${esc(event.place)}</p>${event.promoText?`<p style="white-space:pre-wrap;font-weight:600">${esc(event.promoText)}</p>`:""}${event.details?`<p style="white-space:pre-wrap">${esc(event.details)}</p>`:""}<div class="row" style="gap:6px;flex-wrap:wrap">${event.onePersonOK?'<span class="chip">一人参加OK</span>':""}${event.beginnerWelcome||event.level==="b"?'<span class="chip">初心者歓迎</span>':""}${event.rentalAvailable?'<span class="chip">道具貸出あり</span>':""}</div><div class="row"><span>参加 <b>${counts.yes.length}</b>人</span><span>不参加 <b>${counts.no.length}</b>人</span><span>未回答 <b>${counts.unanswered.length}</b>人</span>${counts.wait.length?`<span>キャンセル待ち <b>${counts.wait.length}</b>人</span>`:""}${event.capacity?`<span>定員 ${event.capacity}人 / 残り ${counts.remaining}人</span>`:""}</div>${responseLists}${controls}<div class="row">${gcalBtn(event)}<button class="g" style="font-size:12px;padding:6px 12px;opacity:.75" onclick="openEventMatches(${jsArg(event.id)})">試合・スコア</button></div>${EVENT_MATCH_ACTIVE===event.id?eventMatchPanel(event):""}</div>`
 }
 
 async function fillEventPaddles(force=false){
@@ -2192,8 +2195,9 @@ function topInner(){
 const dn=dnum(),ms=MISSIONS[dn%MISSIONS.length],k=QK[dn%4],st=lsGet("ph_st",{n:1}),done=lsGet("ph_ms",[]),today=localDateKey();
 const week=Array.from({length:7},(_,i)=>{const d=new Date();d.setDate(d.getDate()-(6-i));return[localDateKey(d),"日月火水木金土"[d.getDay()]]});
 const res=lsGet("ph_quiz",null),q=QUIZ[QZ.i];
-return `<div class="hero-btns" style="margin:10px 0"><button onclick="openDemo()">🎮 スコアをお試し</button><button class="g" onclick="openRules()" style="min-height:46px">📖 ルールを見る</button><button class="g" onclick="inviteShare()">🤝 友だちに紹介</button></div>
+return `<div class="hero-btns" style="margin:10px 0"><button class="g" onclick="openRules()" style="min-height:46px">📖 ルールを見る</button><button class="g" onclick="inviteShare()">🤝 友だちに紹介</button></div>
 <details class="box" style="margin-top:10px"><summary style="font-weight:900;cursor:pointer;min-height:36px">🎾 もっと楽しむ（チャレンジ・キャラ診断）</summary>
+<p style="margin:8px 0"><button class="g" style="font-size:12px;padding:6px 12px;opacity:.75" onclick="openDemo()">🎮 スコアをお試し</button></p>
 <h3>🎾 ミニチャレンジ</h3><div class="box"><div class="row" style="justify-content:space-between;margin:0 0 8px"><span class="fire">🔥 ${st.n||1}日連続</span><span class="sub" style="margin:0">最高 ${st.best||st.n||1}日</span></div>
 <p style="margin:6px 0"><b>${esc(ms)}</b></p>
 <button onclick="msToggle()" class="${done.includes(today)?"g":""}" style="width:100%">${done.includes(today)?"✅ 今日のチャレンジ達成済み":"🎾 やってみた！"}</button>
@@ -2339,8 +2343,8 @@ ${ROLE==="admin"?adminSelfPicker():""}
 ${evs.length?`<h2 style="margin:6px 0">🏓 次のイベント</h2>${sessionCard(evs[0],me,true)}${evs.length>1?`<h2 style="margin:16px 0 6px">その後のイベント</h2>${evs.slice(1).map(e=>sessionCard(e,me,false)).join("")}`:""}`:mnote("orange","今のところ、予定されているイベントはありません。決まったらここに出ます。")}
 </section>
 ${quick}
-${ROLE==="member"||ROLE==="admin"?'<button class="g" style="width:100%;min-height:52px" onclick="go(\'se\')">🎲 当日の対戦・スコアはこちら</button>':""}
-${topExtras()}`}
+${topExtras()}
+${ROLE==="member"||ROLE==="admin"?'<p style="text-align:center;margin:14px 0 4px"><button class="g" style="font-size:12px;padding:6px 12px;opacity:.75" onclick="go(\'se\')">🎲 当日の対戦・スコア（必要な人だけ）</button></p>':""}`}
 /* ルールQ&A（ポップなモーダル） */
 const QA=[
 ["🍳 キッチン（ノンボレーゾーン）って何？","ネットの両側7フィート（約2.1m）にある、ボレー禁止のエリアです。バウンドした球なら、中に入って打ってもOK。ラインに触れても「中」扱いです。",`<svg viewBox="0 0 200 150" role="img" aria-label="コート図" style="width:100%;max-width:260px"><rect x="10" y="10" width="180" height="130" fill="#fff" stroke="#000" stroke-width="4"/><rect x="10" y="40" width="180" height="35" fill="#F472B6" stroke="#000" stroke-width="3"/><rect x="10" y="75" width="180" height="35" fill="#F472B6" stroke="#000" stroke-width="3"/><line x1="10" y1="75" x2="190" y2="75" stroke="#000" stroke-width="6"/><text x="100" y="62" text-anchor="middle" font-size="13" font-weight="900" fill="#000">KITCHEN</text><text x="100" y="98" text-anchor="middle" font-size="13" font-weight="900" fill="#000">KITCHEN</text><text x="100" y="135" text-anchor="middle" font-size="11" fill="#000">ここがベースライン側</text></svg>`],
