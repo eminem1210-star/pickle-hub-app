@@ -647,12 +647,20 @@ async function poll(){
     if(p.b!==prev.b||p.d!==prev.d){await refreshRows(true);changed=true}
     if(changed)draw()
   }catch(e){console.error(e)}}
+let PUBLIC_EVENTS=[];
+function signupEventLabel(e){const cap=Number(e.capacity)||0,count=Number(e.participant_count)||0,rem=cap?Math.max(0,cap-count):null;const fee=e.fee==null||Number(e.fee)===0?'参加費は詳細確認':Number(e.fee).toLocaleString('ja-JP')+'円';return (e.date||'日程未定')+' '+(e.time||'')+' '+(e.title||'イベント')+'（'+(e.place||'場所未定')+'・'+fee+(rem===null?'':'・残り'+rem+'枠')+'）'}
+function selectSignupEvent(i){const sel=document.getElementById('ps_event');if(sel)sel.value=String(i);const f=document.getElementById('pickle_signup');if(f)f.scrollIntoView({behavior:'smooth',block:'start'});const n=document.getElementById('ps_nick');if(n)setTimeout(()=>n.focus({preventScroll:true}),600)}
 async function loadPublicEvents(){
  const root=document.getElementById('public_event_list'); if(!root)return;
  try{
   const result=await supabaseClient.rpc('public_events_list'); if(result.error)throw result.error;
-  const rows=uniqueEvents(Array.isArray(result.data)?result.data:[]);
-  if(!rows.length){root.innerHTML='<p class="sub">現在、一般公開中のイベントはありません。</p>';return}
+  const rows=uniqueEvents(Array.isArray(result.data)?result.data:[]).sort((a,b)=>String(a.date||'9999').localeCompare(String(b.date||'9999'))||String(a.time||'').localeCompare(String(b.time||'')));
+  PUBLIC_EVENTS=rows;
+  const sel=document.getElementById('ps_event');
+  if(sel){sel.innerHTML='<option value="">参加したいイベントを選んでください</option>'+rows.map((e,i)=>'<option value="'+i+'">'+esc(signupEventLabel(e))+'</option>').join('')+'<option value="none">日程は未定・相談したい</option>';}
+  const nx=document.getElementById('next_event');
+  if(nx){if(rows.length){const e=rows[0];nx.innerHTML='<span class="badge">NEXT</span><h2 style="margin:6px 0">🏓 次回の体験会</h2><p style="margin:8px 0;font-size:1.05rem"><b>'+esc(e.title||'イベント')+'</b><br>📅 '+esc(e.date||'日程未定')+' '+esc(e.time||'')+(e.endTime?'〜'+esc(e.endTime):'')+'<br>📍 '+esc(e.place||'場所未定')+'<br>💴 '+(e.fee==null||Number(e.fee)===0?'参加費は詳細をご確認ください':'参加費 '+Number(e.fee).toLocaleString('ja-JP')+'円')+'</p><button type="button" onclick="selectSignupEvent(0)" style="width:100%;min-height:60px;font-size:1.1rem">この体験会に申し込む（ログイン不要）</button>';}else{nx.innerHTML='<span class="badge">NEXT</span><h2 style="margin:6px 0">🏓 次回の体験会</h2><p class="sub">次回日程は準備中です。先に申込だけしておくと、決まったときに案内できます。</p><button type="button" onclick="selectSignupEvent(\'none\')" style="width:100%;min-height:60px;font-size:1.1rem">先に申し込む（ログイン不要）</button>';}}
+  if(!rows.length){root.innerHTML='<p class="sub">現在、一般公開中のイベントはありません。下の申込フォームから先に申し込めます。</p>';return}
   root.innerHTML=rows.map(e=>{
    const labels={all:'全レベル',b:'🌱 初心者歓迎',i:'⚡ 中級',a:'🔥 上級'};
    const cap=Number(e.capacity)||0,count=Number(e.participant_count)||0,remaining=cap?Math.max(0,cap-count):null;
@@ -660,7 +668,7 @@ async function loadPublicEvents(){
    const fee=e.fee==null||Number(e.fee)===0?'参加費は詳細をご確認ください':'参加費 '+Number(e.fee).toLocaleString('ja-JP')+'円';
    const when=esc(e.date||'日程未定')+' '+esc(e.time||'')+(e.endTime?'〜'+esc(e.endTime):'');
    const slot=remaining===null?'':'（残り'+remaining+'枠）';
-   return '<article class="box scard" style="margin:10px 0"><div class="row" style="justify-content:space-between;margin:0"><b>'+esc(e.title||'イベント')+'</b><span class="lvl">'+(labels[e.level]||'全レベル')+'</span></div><p class="sub" style="margin:8px 0">📅 '+when+'<br>📍 '+esc(e.place||'場所未定')+'<br>👥 '+people+slot+'<br>💴 '+fee+'</p>'+(e.details?'<p style="white-space:pre-wrap">'+esc(e.details)+'</p>':'')+'<p class="sub">参加予約はメンバー登録・ログイン後に行えます。</p><button type="button" onclick="document.getElementById(\'lgbox\').scrollIntoView({behavior:\'smooth\',block:\'start\'})">このイベントに参加したい・ログイン</button><div class="row" style="margin-top:8px">'+gcalBtn(e)+'</div></article>';
+   return '<article class="box scard" style="margin:10px 0"><div class="row" style="justify-content:space-between;margin:0"><b>'+esc(e.title||'イベント')+'</b><span class="lvl">'+(labels[e.level]||'全レベル')+'</span></div><p class="sub" style="margin:8px 0">📅 '+when+'<br>📍 '+esc(e.place||'場所未定')+'<br>👥 '+people+slot+'<br>💴 '+fee+'</p>'+(e.details?'<p style="white-space:pre-wrap">'+esc(e.details)+'</p>':'')+'<button type="button" onclick="selectSignupEvent('+rows.indexOf(e)+')" style="width:100%;min-height:56px;font-size:1.05rem">'+(remaining===0?'満員です（キャンセル待ちで申し込む）':'この体験会に申し込む（ログイン不要）')+'</button><p class="sub" style="margin:6px 0 0">メンバーの方はログイン後の参加・不参加ボタンでも回答できます。</p>'+'<div class="row" style="margin-top:8px">'+gcalBtn(e)+'</div></article>';
   }).join('');
  }catch(error){console.error('public events load failed',error);root.innerHTML='<p class="sub">公開イベントを読み込めませんでした。時間をおいて再読み込みしてください。</p>';}
 }
@@ -687,15 +695,32 @@ async function pickleSignup(){
   const msg=document.getElementById('ps_msg'),btn=document.getElementById('ps_btn');
   const nick=(document.getElementById('ps_nick').value||'').trim();
   if(!nick){msg.textContent='ニックネームを入れてください。';return;}
+  const sel=document.getElementById('ps_event');
+  const evIdx=sel?sel.value:'';
+  if(PUBLIC_EVENTS.length&&evIdx===''){msg.textContent='参加したいイベントを選んでください。';if(sel)sel.focus();return;}
+  const ev=(evIdx!==''&&evIdx!=='none')?PUBLIC_EVENTS[Number(evIdx)]:null;
+  const contact=((document.getElementById('ps_contact')||{}).value||'').trim().slice(0,100);
   btn.disabled=true;msg.textContent='送信中…';
   try{
     const row={nickname:nick,level:document.getElementById('ps_level').value,visit_type:document.getElementById('ps_visit').value,channel:document.getElementById('ps_channel').value,rental:document.getElementById('ps_rental').checked,announce_ok:document.getElementById('ps_announce').checked,source:'hub'};
     const r=await supabaseClient.from('pickle_members').insert(row);
     if(r.error)throw r.error;
-    const d=document.getElementById('ps_date').value;
-    if(d){await supabaseClient.from('pickle_signups').insert({nickname:nick,event_date:d,source:'hub'});}
-    msg.textContent='✅ 申込を受け付けました。当日お待ちしています！';
+    const base={nickname:nick,event_date:ev&&ev.date?ev.date:null,event_title:ev?(ev.title||''):'' ,source:'hub'};
+    let contactSaved=!contact;
+    let sr=await supabaseClient.from('pickle_signups').insert(contact?Object.assign({},base,{contact:contact}):base);
+    if(sr.error&&contact){sr=await supabaseClient.from('pickle_signups').insert(base);}
+    else if(!sr.error&&contact){contactSaved=true;}
+    if(sr.error)throw sr.error;
+    const fee=ev?(ev.fee==null||Number(ev.fee)===0?'参加費は詳細をご確認ください':'参加費 '+Number(ev.fee).toLocaleString('ja-JP')+'円（当日お支払いください）'):'参加費は日程が決まったときに案内します';
+    const rental=document.getElementById('ps_rental').checked;
+    msg.innerHTML='<div style="border:3px solid var(--ink);border-radius:14px;padding:14px;margin-top:10px;font-size:1.02rem;line-height:1.7"><b style="font-size:1.2rem">✅ 申込を受け付けました</b><br>'
+      +(ev?'<b>'+esc(ev.title||'イベント')+'</b><br>📅 '+esc(ev.date||'日程未定')+' '+esc(ev.time||'')+(ev.endTime?'〜'+esc(ev.endTime):'')+'<br>📍 '+esc(ev.place||'場所未定')+'<br>':'日程は決まり次第案内します。<br>')
+      +'💴 '+fee+'<br>🎒 持ち物: 動きやすい服装・室内シューズ・飲み物'+(rental?'（パドルはレンタルを用意します）':'（パドルがあれば持参、なければ当日貸し出します）')+'<br>'
+      +'キャンセル・変更は、同じニックネームで主催者へ連絡してください。<br>'
+      +(contact&&!contactSaved?'⚠️ 連絡先は保存できませんでした。中止連絡が届かない場合があります。<br>':'')
+      +'この画面をスクリーンショットで保存しておくと安心です。当日お待ちしています！</div>';
     document.getElementById('ps_nick').value='';
+    const c=document.getElementById('ps_contact');if(c)c.value='';
   }catch(e){
     console.error('pickle signup failed',e);
     msg.textContent='申込はまだ準備中です。時間をおいてお試しください。';
@@ -705,29 +730,31 @@ async function showLogin(msg="",invite=""){
   const old=document.getElementById("login");if(old)old.remove();
   const d=document.createElement("div");d.id="login";
   d.style.cssText="position:fixed;inset:0;width:auto;height:auto;z-index:60;background:var(--bg);overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:calc(env(safe-area-inset-top,0px) + 24px) max(16px,env(safe-area-inset-left,0px)) calc(env(safe-area-inset-bottom,0px) + 24px) max(16px,env(safe-area-inset-right,0px))";
-  d.innerHTML=`<main>${heroBlock(true)}<div id="today_access" class="box" style="margin:10px 0 14px;padding:12px 16px"><div class="row" style="justify-content:space-between;align-items:center"><b>📊 本日のアクセス</b><span class="sub">集計中…</span></div></div><div class="box" style="margin:10px 0 14px;border:2px solid var(--ink)"><span class="badge">WELCOME</span><h2 style="margin:6px 0">はじめてでも、気軽に楽しめる！🏓</h2><div class="tiles"><div class="tile"><span class="te">🌱</span><b>初心者歓迎</b><small>ルールや練習からスタート</small></div><div class="tile"><span class="te">🤝</span><b>仲間とつながる</b><small>イベント・練習会で交流</small></div><div class="tile"><span class="te">🏆</span><b>上達を楽しむ</b><small>試合・スコア・レベルを記録</small></div></div><p class="sub" style="margin-bottom:8px">まずはログイン不要の無料体験で、スコア操作やルールを試してみましょう。</p><div class="grid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:10px 0"><button type="button" onclick="openDemo()" style="min-height:58px;background:#FDE047;color:#111;border:2px solid #111;font-weight:900">🏓 スコアをお試し</button><button type="button" class="g" onclick="openRules()" style="min-height:58px;border:2px solid #111;font-weight:900">📖 ルールを見てみる</button></div><p class="sub" style="margin:4px 0 12px">デモは記録されず、何度でも自由に操作できます。</p><a href="#lgbox" style="display:block;text-align:center;padding:12px;background:var(--ink);color:var(--bg);font-weight:900;border-radius:12px;text-decoration:none">体験して気に入ったら、メンバー登録・ログインはこちら ↓</a></div>
+  d.innerHTML=`<main>${heroBlock(true)}<section id="next_event" class="box" style="margin:10px 0 14px;border:3px solid var(--ink)"><span class="badge">NEXT</span><h2 style="margin:6px 0">🏓 次回の体験会</h2><p class="sub">読み込み中…</p></section><div class="box" style="margin:10px 0 14px;border:2px solid var(--ink)"><span class="badge">WELCOME</span><h2 style="margin:6px 0">はじめてでも、気軽に楽しめる！🏓</h2><div class="tiles"><div class="tile"><span class="te">🌱</span><b>初心者歓迎</b><small>ルールや練習からスタート</small></div><div class="tile"><span class="te">🤝</span><b>仲間とつながる</b><small>イベント・練習会で交流</small></div><div class="tile"><span class="te">🏆</span><b>上達を楽しむ</b><small>試合・スコア・レベルを記録</small></div></div><p class="sub" style="margin-bottom:8px">アプリのスコアお試しは無料です（体験会の参加費とは別です）。スコア操作やルールを試してみましょう。</p><div class="grid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:10px 0"><button type="button" onclick="openDemo()" style="min-height:58px;background:#FDE047;color:#111;border:2px solid #111;font-weight:900">🏓 スコアをお試し</button><button type="button" class="g" onclick="openRules()" style="min-height:58px;border:2px solid #111;font-weight:900">📖 ルールを見てみる</button></div><p class="sub" style="margin:4px 0 12px">アプリのお試しは無料で、記録されません。体験会に参加する場合は、各イベントに表示された参加費がかかります。</p><a href="#lgbox" style="display:block;text-align:center;padding:12px;background:var(--ink);color:var(--bg);font-weight:900;border-radius:12px;text-decoration:none">体験して気に入ったら、メンバー登録・ログインはこちら ↓</a></div>
 <section class="box" style="margin:12px 0;border:2px solid var(--ink)">
 <span class="badge">FIRST STEP</span>
 <h2 style="margin:6px 0 10px">はじめての方へ</h2>
 <p style="margin:0 0 12px;font-weight:800">見るだけでも大丈夫。自分のペースで始められます。</p>
 <div style="display:grid;gap:10px">
-<div style="display:flex;gap:10px;align-items:flex-start"><span style="font-size:25px">①</span><div><b>まずは無料で体験</b><div class="sub">スコア体験やルールを見て、ピックルボールを知ろう。</div></div></div>
-<div style="display:flex;gap:10px;align-items:flex-start"><span style="font-size:25px">②</span><div><b>イベント・練習会をチェック</b><div class="sub">開催内容や参加方法を確認して、自分に合う機会を探そう。</div></div></div>
+<div style="display:flex;gap:10px;align-items:flex-start"><span style="font-size:25px">①</span><div><b>まずはアプリを無料でお試し</b><div class="sub">スコアお試しやルールを見て、ピックルボールを知ろう（体験会の参加費とは別です）。</div></div></div>
+<div style="display:flex;gap:10px;align-items:flex-start"><span style="font-size:25px">②</span><div><b>体験会に申し込む</b><div class="sub">ログイン不要。ニックネームだけで申し込めます。</div></div></div>
 <div style="display:flex;gap:10px;align-items:flex-start"><span style="font-size:25px">③</span><div><b>招待コードでメンバー登録</b><div class="sub">管理者から案内された招待コードで登録できます。</div></div></div>
 </div>
 <div style="margin-top:14px;padding:12px;background:var(--bg);border-radius:12px"><b>📍 活動エリア</b><p class="sub" style="margin:4px 0 0">愛知県・東海市／大府市／知多市周辺から、地域の仲間づくりを目指しています。</p></div>
 <a href="#lgbox" style="display:block;margin-top:12px;text-align:center;padding:12px;background:#FDE047;color:#111;border:2px solid #111;border-radius:12px;font-weight:900;text-decoration:none">招待コードをお持ちの方はこちら ↓</a>
 </section>
-<section id="public_events" class="box" style="margin:12px 0;border:2px solid var(--ink)"><span class="badge">OPEN EVENTS</span><h2 style="margin:6px 0">📅 開催予定イベント</h2><p class="sub">ログインせずに開催内容を確認できます。参加予約にはメンバー登録・ログインが必要です。</p><div id="public_event_list"><p class="sub">公開イベントを読み込み中…</p></div></section>
-<section id="pickle_signup" class="box" style="margin:12px 0;border:2px solid var(--ink)"><span class="badge">SIGN UP</span><h2 style="margin:6px 0">🏓 体験・参加の申込</h2><p class="sub">ログインなしで申し込めます。ニックネームだけでOKです（電話番号やメールは聞きません）。</p>
-<label>ニックネーム</label><input id="ps_nick" maxlength="30" style="width:100%" placeholder="例: たろう">
-<label>レベル</label><select id="ps_level" style="width:100%"><option>初心者</option><option>初級</option><option>中級</option><option>上級</option></select>
-<label>参加は</label><select id="ps_visit" style="width:100%"><option>初回</option><option>リピート</option></select>
-<label>どこで知りましたか</label><select id="ps_channel" style="width:100%"><option>個別連絡</option><option>友人紹介</option><option>SNS</option><option>ジモティー</option><option>公民館掲示</option><option>その他</option></select>
-<label>参加したい日（決まっていれば）</label><input id="ps_date" type="date" style="width:100%">
+<section id="public_events" class="box" style="margin:12px 0;border:2px solid var(--ink)"><span class="badge">OPEN EVENTS</span><h2 style="margin:6px 0">📅 開催予定イベント</h2><p class="sub">ログインなしでそのまま申し込めます。メンバーの方はログイン後にも回答できます。</p><div id="public_event_list"><p class="sub">公開イベントを読み込み中…</p></div></section>
+<section id="pickle_signup" class="box" style="margin:12px 0;border:2px solid var(--ink)"><span class="badge">SIGN UP</span><h2 style="margin:6px 0">🏓 体験・参加の申込</h2><p class="sub">ログインなしで申し込めます。必須はニックネームとイベントだけです。連絡先は任意で、中止連絡などにだけ使います（主催者だけが見ます）。</p>
+<label>参加したいイベント</label><select id="ps_event" style="width:100%;min-height:52px"><option value="">読み込み中…</option></select>
+<label>ニックネーム（必須）</label><input id="ps_nick" maxlength="30" style="width:100%" placeholder="例: たろう">
+<label>レベル（任意）</label><select id="ps_level" style="width:100%"><option>初心者</option><option>初級</option><option>中級</option><option>上級</option></select>
+<label>参加は（任意）</label><select id="ps_visit" style="width:100%"><option>初回</option><option>リピート</option></select>
+<label>どこで知りましたか（任意）</label><select id="ps_channel" style="width:100%"><option>個別連絡</option><option>友人紹介</option><option>SNS</option><option>ジモティー</option><option>公民館掲示</option><option>その他</option></select>
+<label>連絡先（任意・中止連絡用）</label><input id="ps_contact" maxlength="100" style="width:100%" placeholder="LINE ID・メールなど（入れなくても申し込めます）" autocomplete="off">
 <div class="row" style="gap:16px;flex-wrap:wrap;margin:8px 0"><label style="margin:0"><input id="ps_rental" type="checkbox"> パドルレンタル希望</label><label style="margin:0"><input id="ps_announce" type="checkbox" checked> 次回の案内OK</label></div>
 <div class="row"><button id="ps_btn" onclick="pickleSignup()" style="flex:1;min-height:52px;font-size:1.05rem">申し込む</button></div>
 <p class="sub" id="ps_msg" style="margin:8px 0 0"></p></section>
+<div id="today_access" class="box" style="margin:10px 0 14px;padding:12px 16px"><div class="row" style="justify-content:space-between;align-items:center"><b>📊 本日のアクセス</b><span class="sub">集計中…</span></div></div>
 \n<h2 id="lgbox">ログイン・メンバー登録</h2><p class="sub">クラブメンバー専用です。${esc(msg)}</p>
 <div class="box"><b>ログイン</b><label>会員番号（または登録名）</label><input id="lg_name" autocomplete="username" style="width:100%" placeholder="例: 101" value="${esc(localStorage.getItem("ph_name")||"")}">
 <label>4桁のPIN</label><input id="lg_pin" type="password" inputmode="numeric" maxlength="4" autocomplete="current-password" style="width:100%" onkeydown="if(event.key==='Enter')doMemberLogin()">
@@ -2284,7 +2311,7 @@ const waitTs=v=>+String(v).split(":")[1]||0;
 const LVL_LABEL={all:"全レベル",b:"🌱 BEGINNER",i:"⚡ INTERMEDIATE",a:"🔥 ADVANCED"};
 const levelStamp=r=>r<3?"🌱 BEGINNER":r<4?"⚡ INTERMEDIATE":"🔥 ADVANCED";
 let HF={d:"all",l:"all",o:false};
-function heroBlock(login){return `<div class="box hero home-hero"><div class="home-brand" style="display:flex;align-items:center;justify-content:space-between;gap:8px"><div class="logo" role="heading" aria-level="1">PICKLE HUB<small>ピックルハブ</small></div>${mon(QK[dnum()%4],76)}</div><h1 class="home-title" style="font-size:clamp(22px,5vw,30px);line-height:1.3;margin:12px 0 6px">ピックルボールを、もっと気軽に。</h1><p class="lead">地域の仲間とつながって、練習会やイベントに参加しよう。</p><div class="home-actions" style="display:grid;grid-template-columns:1fr;gap:8px;margin-top:14px"><button onclick="document.getElementById('public_events')?.scrollIntoView({behavior:'smooth',block:'start'})" style="min-height:54px">📅 イベントを探す</button></div><p class="catch">はじめての方も、まずは気軽にイベントをチェック！🎾</p>${login?'<div class="hero-btns"><button onclick="document.getElementById(\'lgbox\').scrollIntoView({behavior:\'smooth\',block:\'start\'})">🔑 メンバーのログインはこちら ▼</button></div>':""}</div>`}
+function heroBlock(login){return `<div class="box hero home-hero"><div class="home-brand" style="display:flex;align-items:center;justify-content:space-between;gap:8px"><div class="logo" role="heading" aria-level="1">PICKLE HUB<small>ピックルハブ</small></div>${mon(QK[dnum()%4],76)}</div><h1 class="home-title" style="font-size:clamp(22px,5vw,30px);line-height:1.3;margin:12px 0 6px">ピックルボールを、もっと気軽に。</h1><p class="lead">地域の仲間とつながって、練習会やイベントに参加しよう。</p><div class="home-actions" style="display:grid;grid-template-columns:1fr;gap:8px;margin-top:14px"><button onclick="(document.getElementById('pickle_signup')||document.getElementById('home_events'))?.scrollIntoView({behavior:'smooth',block:'start'})" style="min-height:58px;font-size:1.08rem">🏓 体験会に申し込む（ログイン不要）</button><button class="g" onclick="(document.getElementById('public_events')||document.getElementById('home_events'))?.scrollIntoView({behavior:'smooth',block:'start'})" style="min-height:50px">📅 イベントを探す</button></div><p class="catch">はじめての方も、まずは気軽にイベントをチェック！🎾</p>${login?'<div class="hero-btns"><button onclick="document.getElementById(\'lgbox\').scrollIntoView({behavior:\'smooth\',block:\'start\'})">🔑 メンバーのログインはこちら ▼</button></div>':""}</div>`}
 function sessionCard(e,me){const c=eventCounts(e),cap=+e.capacity||0,left=cap?Math.max(0,cap-c.yes.length):null,r=e.responses&&e.responses[me],lv=e.level||"all",full=cap&&left===0&&r!=="yes",fee=e.dues&&+e.dues.amount>0?+e.dues.amount:0;
 const stk=(left!=null&&left>0&&left<=2?`<span class="stk">✦ 残り${left}枠！</span>`:"")+(lv==="b"?`<span class="stk r">初参加大歓迎 🌱</span>`:"")+(full?`<span class="stk">満員 🈵</span>`:"");
 return `<div class="box scard">${stk}<div class="row" style="justify-content:space-between;margin:0"><h2 style="margin:0">${esc(e.title)}</h2><span class="lvl">${LVL_LABEL[lv]||""}</span></div>
