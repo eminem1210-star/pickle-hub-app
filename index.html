@@ -869,7 +869,8 @@ const MAIN=["hm","se","events","bd","mo"];
 const TITLES={ev:"大会モード",sc:"スコア記録",cl:"メンバー",co:"仲間・募集",nt:"通知",pf:"プロフィール",pr:"練習ドリル",eq:"用具の貸出",rules:"ルール",lv:"ランキング・レベル",ap:"試合の承認",rh:"レーティングのしくみ",th:"見た目の設定",bz:"管理者",gr:"マイギア",vn:"会場カタログ"};
 const ROOTN={hm:"ホーム",se:"セッション",events:"イベント募集",bd:"掲示板",mo:"メニュー"};
 let ROOT="hm";
-function go(t){if(t===tab)return;if(t==="bz"&&tab!=="bz")S.adminSheet="menu";if(tab==="bz"&&t!=="bz")adminSetupCodeDisplay=null;if(t!=="pf")profilePhotoDraft="";
+const ADMIN_ONLY=["ev","sc","lv","ap","eq","vn","rh"];
+function go(t){if(ROLE!=="admin"&&ADMIN_ONLY.includes(t))t="mo";if(t===tab)return;if(t==="bz"&&tab!=="bz")S.adminSheet="menu";if(tab==="bz"&&t!=="bz")adminSetupCodeDisplay=null;if(t!=="pf")profilePhotoDraft="";
 ROOT=MAIN.includes(t)?t:(MAIN.includes(tab)?tab:ROOT);tab=t;
 try{history.pushState({t,root:ROOT,d:((history.state&&history.state.d)||0)+1},"")}catch(e){}trackPage();draw()}
 function navBack(){if(history.state&&history.state.d>0){history.back();return}tab=MAIN.includes(ROOT)?ROOT:"hm";draw()}
@@ -1095,8 +1096,8 @@ return `<span class="badge">TRAINING</span><h1>スキル練習</h1><p class="sub
 <div class="box" style="text-align:center;padding:24px;"><div class="big" id="tm">${fmt(T.left)}</div><div id="tn" class="sub" style="margin:8px 0 16px">${esc(T.name)||"ドリルを選択してください"}</div>
 <div class="row" style="justify-content:center"><button class="g" onclick="stopT()">タイマー停止</button></div></div>
 ${DR.map((d,i)=>`<div class="box"><b>${d[0]}</b> <span class="sub" style="float:right">${d[1]/60}分</span><div class="sub" style="margin:4px 0 10px">${d[2]}</div><button onclick="startT(${i})">開始する</button></div>`).join("")}
-<h2>試合記録の勝率</h2>
-${L.length?`<table><tr><th>名前</th><th>試合</th><th>勝率</th><th>得失点</th></tr>${L.map(r=>`<tr><td>${P(r.i)}</td><td>${r.g}</td><td><b>${Math.round(r.w/r.g*100)}%</b></td><td>${r.d>0?"+":""}${r.d}</td></tr>`).join("")}</table>`:'<p class="sub">大会でスコアを入力すると勝率が反映されます。</p>'}`}
+${ROLE==="admin"?`<h2>試合記録の勝率</h2>
+${L.length?`<table><tr><th>名前</th><th>試合</th><th>勝率</th><th>得失点</th></tr>${L.map(r=>`<tr><td>${P(r.i)}</td><td>${r.g}</td><td><b>${Math.round(r.w/r.g*100)}%</b></td><td>${r.d>0?"+":""}${r.d}</td></tr>`).join("")}</table>`:'<p class="sub">大会でスコアを入力すると勝率が反映されます。</p>'}`:""}`}
 function memberOptions(selected=""){return S.members.map(member=>`<option value="${esc(member.n)}" ${member.n===selected?"selected":""}>${esc(member.n)}</option>`).join("")}
 function eq(){
 const selected=S.members.some(member=>member.n===S.rentalMember)?S.rentalMember:(S.members[0]?.n||"");
@@ -1155,10 +1156,10 @@ return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(name)
 }
 function profileCard(name,compact=false,noRadar=false){
 const profile=profileData(name),answers=S.levelAnswers&&S.levelAnswers[name];
-const lvv=S.rt&&S.rt[name]!=null?Number(S.rt[name]):null;
+const lvv=ROLE==="admin"&&S.rt&&S.rt[name]!=null?Number(S.rt[name]):null;
 const avatar0=profile.avatar?`<img src="${esc(profile.avatar)}" alt="${esc(name)}のプロフィール画像" style="width:76px;height:76px;object-fit:cover;border-radius:50%;border:2px solid var(--ln)">`:`<div aria-label="プロフィール画像なし" style="width:76px;height:76px;border-radius:50%;border:2px solid var(--ln);display:grid;place-items:center;background:var(--sf2);font-size:26px">${esc((name||"?").slice(0,1))}</div>`;
 const avatar=`<div style="position:relative;display:inline-block">${avatar0}${lvv!=null?`<span class="wappen">LV ${lvv.toFixed(1)}</span>`:""}</div>`;
-return `<div class="row" style="align-items:center">${avatar}<div><b>${esc(name)}</b><div class="sub" style="margin:0">${lvv!=null?`レベル ${lvv.toFixed(1)}（自己評価）`:"レベル未評価"}</div>${lvv!=null?`<span class="stamp">${levelStamp(lvv)}</span>`:""}</div></div>${achGrid(name)}${profile.bio?`<p style="white-space:pre-wrap">${esc(profile.bio)}</p>`:'<p class="sub">自己紹介はまだ登録されていません。</p>'}${noRadar?"":`<div style="display:flex;justify-content:center">${radarSvg(name,answers,compact?190:280)}</div>`}`
+return `<div class="row" style="align-items:center">${avatar}<div><b>${esc(name)}</b><div class="sub" style="margin:0">${ROLE!=="admin"?"":lvv!=null?`レベル ${lvv.toFixed(1)}（自己評価）`:"レベル未評価"}</div>${lvv!=null?`<span class="stamp">${levelStamp(lvv)}</span>`:""}</div></div>${achGrid(name)}${profile.bio?`<p style="white-space:pre-wrap">${esc(profile.bio)}</p>`:'<p class="sub">自己紹介はまだ登録されていません。</p>'}${noRadar?"":`<div style="display:flex;justify-content:center">${radarSvg(name,answers,compact?190:280)}</div>`}`
 }
 
 /* ---------- プロフィール画面（ご意見・要望送信フォームを追加） ---------- */
@@ -1171,7 +1172,7 @@ const compareIndex=Number.isInteger(S.radarCompareIndex)?S.radarCompareIndex:-1;
 const comparison=history[compareIndex];
 return `<span class="badge">MEMBER PROFILE</span><h1>メンバープロフィール</h1><p class="sub">写真と自己紹介を登録できます。編集できるのはご本人だけです。</p>
 <div class="box">${ROLE==="admin"?`<label>クラブメンバー</label><select id="profile_member" style="width:100%" onchange="selectProfileMember(this.value)"><option value="">メンバーを選択</option>${memberOptions(selected)}</select>`:`<p class="sub">あなたの会員番号: <b>${esc(String(window.MYNO||"-"))}</b>（ログインに使えます）</p>`}
-${selected?`${profileCard(selected,false,true)}<h2>📊 アプリ内レーティング（参考値）</h2>${statsBox(selected)}<h2>🎒 マイギア</h2>${gearBox(selected,selected===ME)}<h2>成長の記録</h2>${growthBlock(selected)}${unlocked?profileEditor(selected,profile):profileGate(selected,profile)}${unlocked?'<button class="g" onclick="logoutProfile()">ログアウト</button>':""}`:'<p class="sub">先にクラブシートでメンバーを登録してください。</p>'}</div>
+${selected?`${profileCard(selected,false,true)}${ROLE==="admin"?`<h2>📊 アプリ内レーティング（参考値）</h2>${statsBox(selected)}`:""}<h2>🎒 マイギア</h2>${gearBox(selected,selected===ME)}${ROLE==="admin"?`<h2>成長の記録</h2>${growthBlock(selected)}`:""}${unlocked?profileEditor(selected,profile):profileGate(selected,profile)}${unlocked?'<button class="g" onclick="logoutProfile()">ログアウト</button>':""}`:'<p class="sub">先にクラブシートでメンバーを登録してください。</p>'}</div>
 
 ${selected&&unlocked?dmBox(selected):(selected?'<p class="sub">管理者への連絡は、本人ログイン後に表示されます。</p>':"")}`
 }
@@ -1311,10 +1312,10 @@ async function deleteOwnPost(i){const p=S.posts[i];if(!p||!(ROLE==="admin"||p.by
 /* ---------- クラブ ---------- */
 function cl(){
 const due=S.members.reduce((a,m)=>a+(m.paid?1:0),0);
-return `<span class="badge">MEMBERS</span><h1>メンバー</h1><p class="sub">クラブのメンバーを確認できます。出欠の変更・会費の管理は管理者が行います。</p>
+return `<span class="badge">MEMBERS</span><h1>メンバー</h1>${ROLE==="admin"?'<p class="sub">クラブのメンバーを確認できます。出欠の変更・会費の管理は管理者が行います。</p>':'<p class="sub">クラブの仲間の一覧です。</p>'}
 ${ROLE==="admin"?`<div class="box"><div style="font-weight:700;margin-bottom:8px">会費納入: ${due} / ${S.members.length}人 完了</div></div>`:""}
 <div class="box">${S.members.map((m,i)=>`<div class="row" style="justify-content:space-between;border-bottom:2px solid var(--ln);padding:8px 0"><span style="font-weight:700;display:flex;align-items:center;gap:8px">${memberIcon(m.n)}<span>${esc(m.n)}</span></span>
-<div class="row" style="margin:0">${ROLE==="admin"?`<button class="${m.at?"":"g"}" onclick="setAttendance(${i})" style="font-size:12px;padding:6px 10px">${m.at?"出席":"欠席"}</button>`:`<span class="sub" style="margin:0">${m.at?"出席":"欠席"}</span>`}
+<div class="row" style="margin:0">${ROLE==="admin"?`<button class="${m.at?"":"g"}" onclick="setAttendance(${i})" style="font-size:12px;padding:6px 10px">${m.at?"出席":"欠席"}</button>`:""}
 ${ROLE==="admin"?`<button class="${m.paid?"":"g"}" onclick="toggleMemberPaid(${i})" style="font-size:12px;padding:6px 10px">${m.paid?"会費済":"未納"}</button>`:""}
 </div></div>`).join("")||'<p class="sub" style="margin:0">メンバーがいません</p>'}</div>
 ${ROLE==="admin"&&S.members.some(m=>m.at)?'<p class="sub">出席にしたメンバーは大会参加者へ自動反映されます。</p>':""}
@@ -1516,12 +1517,12 @@ ${who?`<div class="row"><textarea id="bd_text" data-keep rows="2" style="flex:1"
 async function bdSend(){const f=$("bd_text"),t=f.value.trim();if(!t)return;try{await rpc("board_post",{p_c:bch,p_text:t})}catch(e){console.error(e);alert("投稿できませんでした。入力内容は残しています");return}if(f)f.value="";try{await refreshRows(false);draw();toast("投稿しました")}catch(e){console.error(e);alert("投稿は保存済みですが、一覧の更新に失敗しました。再読み込みしてください")}}
 function bdEdit(id){const x=bdRows.find(y=>y.id===id);if(!x||x.n!==whoAmI())return;editDlg(x.t,async v=>{try{await rpc("board_edit",{p_id:id,p_text:v})}catch(e){console.error(e);alert("編集を保存できませんでした。入力内容は残しています");return false}try{await refreshRows(false);draw()}catch(e){console.error(e);alert("編集は保存済みですが、一覧更新に失敗しました。再読み込みしてください")}return true})}
 function bdDel(id){ask("この投稿を削除しますか？",async()=>{try{await rpc("board_delete",{p_id:id})}catch(e){alert("削除できませんでした");return}try{await refreshRows(false);draw()}catch(e){console.error(e);alert("投稿は削除済みですが、一覧更新に失敗しました。再読み込みしてください")}})}
-const MENU=[["試合・スコア",[["ev","🏆","大会モード","大会・トーナメントを進行"],["sc","🎯","スコア記録","試合中の得点を記録"],["lv","🏅","ランキング","成績・レベルを確認"],["ap","✅","試合の承認","登録された試合結果を確認"]]],["クラブ活動",[["cl","👥","メンバー","クラブの仲間を確認"],["pr","⏱️","練習ドリル","練習メニュー・タイマー"],["eq","🏓","用具の貸出","パドルなどの貸出・返却"],["vn","📍","会場カタログ","会場の料金・申込方法を確認"]]],["マイページ",[["pf","👤","プロフィール","自己紹介・レベル・成績"],["gr","🎒","マイギア","自分のパドルを登録・管理"]]],["お知らせ・ヘルプ",[["nt","🔔","通知","クラブからのお知らせ"],["rules","📖","ルール","初めての人向けルールガイド"],["rh","📐","レーティングのしくみ","評価方法と注意点"],["th","🎨","見た目の設定","配色・文字・キャラクター"]]]];
+const MENU=[["試合・スコア",[["ev","🏆","大会モード","大会・トーナメントを進行"],["sc","🎯","スコア記録","試合中の得点を記録"],["lv","🏅","ランキング","成績・レベルを確認"],["ap","✅","試合の承認","登録された試合結果を確認"]]],["クラブ活動",[["cl","👥","メンバー","クラブの仲間を確認"],["pr","⏱️","練習ドリル","練習メニュー・タイマー"],["eq","🏓","用具の貸出","パドルなどの貸出・返却"],["vn","📍","会場カタログ","会場の料金・申込方法を確認"]]],["マイページ",[["pf","👤","プロフィール","自己紹介・レベル・成績"],["gr","🎒","マイギア","自分のパドル登録・みんなのギア"]]],["お知らせ・ヘルプ",[["nt","🔔","通知","クラブからのお知らせ"],["rules","📖","ルール","初めての人向けルールガイド"],["rh","📐","レーティングのしくみ","評価方法と注意点"],["th","🎨","見た目の設定","配色・文字・キャラクター"]]]];
 function mo(){const me=ME&&S.members.some(m=>m.n===ME)?ME:null,st=lsGet("ph_st",{n:1}),lv=me&&S.rt&&S.rt[me]!=null?Number(S.rt[me]):null,u=unread();
 return `<span class="badge">MENU</span><h1>メニュー</h1>
-<div class="box" style="display:flex;gap:12px;align-items:center">${me?popAvatar(me,56):'<span style="font-size:36px">🔒</span>'}<div style="flex:1;min-width:0"><b style="font-size:18px;word-break:break-all">${esc(me||"管理者")}</b><div class="sub" style="margin:0">${me?`会員番号 ${esc(String(window.MYNO||"-"))}${lv!=null?` ／ LV ${lv.toFixed(1)}`:""} ／ 🔥${st.n||1}日連続`:"管理者としてログイン中"}</div></div>${me?'<button class="g" onclick="go(\'pf\')">プロフィール</button>':""}</div>
+<div class="box" style="display:flex;gap:12px;align-items:center">${me?popAvatar(me,56):'<span style="font-size:36px">🔒</span>'}<div style="flex:1;min-width:0"><b style="font-size:18px;word-break:break-all">${esc(me||"管理者")}</b><div class="sub" style="margin:0">${me?`会員番号 ${esc(String(window.MYNO||"-"))}${ROLE==="admin"&&lv!=null?` ／ LV ${lv.toFixed(1)}`:""} ／ 🔥${st.n||1}日連続`:"管理者としてログイン中"}</div></div>${me?'<button class="g" onclick="go(\'pf\')">プロフィール</button>':""}</div>
 <p class="sub" style="margin:10px 2px 16px">使いたい機能を選んでください。</p>
-${MENU.map(([g,items])=>`<h2>${g}</h2><div class="tiles">${items.map(([k,e,t,d])=>{const count=k==="ap"?PEND.n:k==="nt"?(S.notices||[]).filter(x=>x.ts>seenGet("nt")).length:0;const marked=(k==="nt"&&u.nt)||(k==="ap"&&count);return `<button class="tile" onclick="go('${k}')" aria-label="${t}${marked?" 未確認あり":""}"><span class="te">${e}</span><b>${t}${count?` <span class="st">${count}</span>`:marked?' <span class="st">NEW</span>':""}</b><small>${d}</small></button>`}).join("")}</div>`).join("")}
+${MENU.map(([g,items])=>[g,ROLE==="admin"?items:items.filter(([k])=>!ADMIN_ONLY.includes(k))]).filter(([,items])=>items.length).map(([g,items])=>`<h2>${g}</h2><div class="tiles">${items.map(([k,e,t,d])=>{const count=k==="ap"?PEND.n:k==="nt"?(S.notices||[]).filter(x=>x.ts>seenGet("nt")).length:0;const marked=(k==="nt"&&u.nt)||(k==="ap"&&count);return `<button class="tile" onclick="go('${k}')" aria-label="${t}${marked?" 未確認あり":""}"><span class="te">${e}</span><b>${t}${count?` <span class="st">${count}</span>`:marked?' <span class="st">NEW</span>':""}</b><small>${d}</small></button>`}).join("")}</div>`).join("")}
 ${ROLE==="admin"?'<h2>運営者メニュー</h2><div class="tiles"><button class="tile" onclick="go(\'bz\')"><span class="te">🔒</span><b>管理者ページ</b><small>イベント・メンバー・会費・収支などの運営管理</small></button></div>':""}
 <div class="row" style="margin-top:18px"><button class="g" onclick="doLogout()" style="width:100%">🚪 ログアウト</button></div>`}
 function keepCap(){const v={},a=document.activeElement,sc={};document.querySelectorAll("[data-keep]").forEach(e=>{v[e.id]=e.value});["bd_log","dm_log"].forEach(i=>{const l=$(i);if(l)sc[i]=l.scrollHeight-l.scrollTop-l.clientHeight<60});return{v,sc,f:a&&a.dataset&&a.dataset.keep!==undefined?a.id:"",s:a&&a.selectionStart}}
@@ -2153,7 +2154,7 @@ const medal=["🥇","🥈","🥉"];
 return `<div class="scgrid" style="margin-top:12px"><div class="box scard"><span class="stk">総試合数</span><div class="big" style="text-align:center">${fin.length}<small style="font-size:14px">/${list.length}</small></div></div><div class="box scard"><span class="stk r">本日の最多勝 👑</span><div style="text-align:center;font-weight:900;font-size:18px;word-break:break-all">${top.length?esc(top.join("・")):"—"}</div><div class="sub" style="text-align:center;margin:0">${maxW?maxW+"勝":""}</div></div></div>
 <h2>勝率ランキング</h2>${rank.length?`<table><tr><th>順位</th><th>名前</th><th>勝-敗</th><th>勝率</th><th>得失点</th></tr>${rank.map((r,k)=>`<tr><td class="medal">${medal[k]||"#"+(k+1)}</td><td>${popAvatar(r.n,26)} <b>${esc(r.n)}</b></td><td>${r.w}-${r.l}</td><td><b>${Math.round(r.rate*100)}%</b></td><td>${r.d>0?"+":""}${r.d}</td></tr>`).join("")}</table>`:'<p class="sub">結果を入力すると、ここに順位が出ます。</p>'}
 <div class="row"><button style="width:100%;${allDone?"background:#F472B6":""}" onclick="openAwards()" ${fin.length?"":"disabled"}>${allDone?"🎉 全試合終了！表彰を見る 🏆":"🏆 表彰を見る"}</button></div>
-<h2>結果を入力</h2><p class="sub">保存した結果は、<b>出場者全員が「承認」</b>するとアプリ内レーティング（参考値）に反映されます（メニュー → 試合の承認）。運営者は確認だけで反映できます。</p>${list.map(o=>{const x=o.x,d=isDone(x),wa=d&&x.sa>x.sb,wb=d&&x.sb>x.sa;return `<div class="box scard">${stkOf(x)}<b>COURT ${x.court||o.m+1}</b>
+<h2>結果を入力</h2>${ROLE==="admin"?'<p class="sub">保存した結果は、<b>出場者全員が「承認」</b>するとアプリ内レーティング（参考値）に反映されます（メニュー → 試合の承認）。運営者は確認だけで反映できます。</p>':'<p class="sub">試合が終わったら点数を入れて保存してください。</p>'}${list.map(o=>{const x=o.x,d=isDone(x),wa=d&&x.sa>x.sb,wb=d&&x.sb>x.sa;return `<div class="box scard">${stkOf(x)}<b>COURT ${x.court||o.m+1}</b>
 <div class="scgrid" style="align-items:center;margin:8px 0"><div>${wa?"🏆 ":""}${teamPop(x.a)}</div><div style="text-align:right">${wb?"🏆 ":""}${teamPop(x.b)}</div></div>
 <div class="row" style="justify-content:center"><input id="ra_${o.r}_${o.m}" class="sc" inputmode="numeric" value="${x.sa}" aria-label="チームAの点数" placeholder="A"><b>-</b><input id="rb_${o.r}_${o.m}" class="sc" inputmode="numeric" value="${x.sb}" aria-label="チームBの点数" placeholder="B"><button onclick="sesResult(${o.r},${o.m})">${d?"修正":"保存"}</button></div></div>`}).join("")}`}
 /* 表彰 */
@@ -2304,7 +2305,7 @@ if(!n){alert("パドル名を入れてください");return}if(w!==""&&!(+w>=5&&
 try{await rpc("gear_save",{p_id:null,p_paddle:n,p_brand:b||null,p_weight:w===""?null:+w,p_image:GRIMG||null});GRIMG="";Object.keys(EPADDLE).forEach(k=>delete EPADDLE[k]);["gr_name","gr_brand","gr_w"].forEach(i=>{const e=$(i);if(e)e.value=""});delete GEAR[ME];toast("ギアを登録しました 🎒");fillGear(true)}
 catch(e){alert(String(e.message||"").includes("limit")?"登録できるのは12件までです":"登録できませんでした")}}
 function gearDel(id){ask("このギアを削除します。よろしいですか？",async()=>{try{await rpc("gear_delete",{p_id:id});delete GEAR[ME];Object.keys(EPADDLE).forEach(k=>delete EPADDLE[k]);fillGear(true)}catch(e){alert("削除できませんでした")}})}
-function gr(){return `<span class="badge">LOCKER</span><h1>マイギア</h1><p class="sub">愛用のパドルを登録して、プロフィールに飾ろう。</p>${ME?gearBox(ME,true):'<p class="sub">メンバーでログインすると登録できます。</p>'}`}
+function gr(){const others=S.members.filter(m=>m.n!==ME);return `<span class="badge">LOCKER</span><h1>マイギア</h1><p class="sub">愛用のパドルを登録すると、他のメンバーも見られます。</p>${ME?`<h2>🎒 あなたのギア</h2>${gearBox(ME,true)}`:'<p class="sub">メンバーでログインすると登録できます。</p>'}<h2>👥 みんなのギア</h2>${others.length?others.map(m=>`<div class="box"><b style="display:flex;align-items:center;gap:8px">${memberIcon(m.n,28)}${esc(m.n)}</b>${gearBox(m.n,false)}</div>`).join(""):'<p class="sub">他のメンバーはまだいません。</p>'}` }
 /* キャンセル待ち */
 const waitTs=v=>+String(v).split(":")[1]||0;
 /* ---------- Pop Style：ホーム・ルールQ&A・デモ・スコア記録・ブラケット・実績 ---------- */
