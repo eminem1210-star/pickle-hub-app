@@ -717,6 +717,11 @@ async function pickleSignup(){
   if(PUBLIC_EVENTS.length&&evIdx===''){msg.textContent='参加したいイベントを選んでください。';if(sel)sel.focus();return;}
   const ev=(evIdx!==''&&evIdx!=='none')?PUBLIC_EVENTS[Number(evIdx)]:null;
   const contact=((document.getElementById('ps_contact')||{}).value||'').trim().slice(0,100);
+  if(!document.getElementById('ps_level').value){msg.textContent='レベルを選んでください。';document.getElementById('ps_level').focus();return;}
+  if(!document.getElementById('ps_visit').value){msg.textContent='参加は初回かリピートか選んでください。';document.getElementById('ps_visit').focus();return;}
+  const rentalSel=document.querySelector('input[name="ps_rental"]:checked');
+  if(!rentalSel){msg.textContent='パドルを借りるか持参するか選んでください。';return;}
+  if(!contact){msg.textContent='連絡先（LINE名／Instagram名など）を入れてください。中止連絡と名前照合に使います。';document.getElementById('ps_contact').focus();return;}
   const dupKey=nick+'|'+(ev?ev.date+'|'+(ev.title||''):'none');
   let sent=[];try{sent=JSON.parse(localStorage.getItem('ph_signups_sent')||'[]')}catch(e){}
   if(sent.includes(dupKey)){msg.textContent='このニックネームでは、すでにこのイベントに申し込まれています。変更・キャンセルは下の連絡先へお願いします。';return;}
@@ -724,7 +729,7 @@ async function pickleSignup(){
   let waitlist=!!(cap&&memberCount>=cap);
   btn.disabled=true;msg.textContent='送信中…';
   try{
-    const vals={nickname:nick,level:document.getElementById('ps_level').value,visit_type:document.getElementById('ps_visit').value,channel:document.getElementById('ps_channel').value,rental:document.getElementById('ps_rental').checked,announce_ok:document.getElementById('ps_announce').checked};
+    const vals={nickname:nick,level:document.getElementById('ps_level').value,visit_type:document.getElementById('ps_visit').value,channel:document.getElementById('ps_channel').value,rental:rentalSel.value==='rent',announce_ok:document.getElementById('ps_announce').checked};
     let contactSaved=!contact,serverChecked=false;
     const rpcRes=await supabaseClient.rpc('pickle_signup_submit',{p_nickname:vals.nickname,p_level:vals.level,p_visit_type:vals.visit_type,p_channel:vals.channel,p_rental:vals.rental,p_announce_ok:vals.announce_ok,p_event_date:ev&&ev.date?ev.date:null,p_event_title:ev?(ev.title||''):'',p_contact:contact||null,p_capacity:cap,p_member_count:memberCount});
     if(!rpcRes.error){
@@ -769,17 +774,27 @@ async function showLogin(msg="",invite=""){
   const old=document.getElementById("login");if(old)old.remove();
   const d=document.createElement("div");d.id="login";
   d.style.cssText="position:fixed;inset:0;width:auto;height:auto;z-index:60;background:var(--bg);overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:calc(env(safe-area-inset-top,0px) + 24px) max(16px,env(safe-area-inset-left,0px)) calc(env(safe-area-inset-bottom,0px) + 24px) max(16px,env(safe-area-inset-right,0px))";
-  d.innerHTML=`<main>${heroBlock(true)}<section id="next_event" class="box" style="margin:10px 0 14px;border:3px solid var(--ink)"><span class="badge">NEXT</span><h2 style="margin:6px 0">🏓 次回の体験会</h2><p class="sub">読み込み中…</p></section><div class="box" style="margin:10px 0 14px;border:2px solid var(--ink)"><span class="badge">WELCOME</span><h2 style="margin:6px 0">はじめてでも、気軽に楽しめる！🏓</h2><p class="sub" style="margin:4px 0">🌱 初心者歓迎・一人参加OK・パドル貸出あり。ログイン不要、ニックネームだけで申し込めます。活動エリアは愛知県・東海市／大府市／知多市周辺です。</p><p class="sub" style="margin:4px 0">持ち物は動きやすい服装・室内シューズ・飲み物。参加費は各イベントに表示しています。<button type="button" class="g" onclick="openRules()" style="font-size:12px;padding:4px 10px;margin-left:6px">📖 ルールを見る</button><button type="button" class="g" onclick="openDemo()" style="font-size:12px;padding:4px 10px;opacity:.75;margin-left:6px">スコアをお試し</button></p></div>
+  d.innerHTML=`<main>${heroBlock(true)}<section id="next_event" class="box" style="margin:10px 0 14px;border:3px solid var(--ink)"><span class="badge">NEXT</span><h2 style="margin:6px 0">🏓 次回の体験会</h2><p class="sub">読み込み中…</p></section><div class="box" style="margin:10px 0 14px;border:2px solid var(--ink)"><span class="badge">WELCOME</span><h2 style="margin:6px 0">はじめてでも、気軽に楽しめる！🏓</h2><p class="sub" style="margin:4px 0">🌱 初心者歓迎・一人参加OK・パドル貸出あり。ログイン不要、ニックネームと連絡先で申し込めます。活動エリアは愛知県・東海市／大府市／知多市周辺です。</p><p class="sub" style="margin:4px 0">持ち物は動きやすい服装・室内シューズ・飲み物。参加費は各イベントに表示しています。<button type="button" class="g" onclick="openRules()" style="font-size:12px;padding:4px 10px;margin-left:6px">📖 ルールを見る</button><button type="button" class="g" onclick="openDemo()" style="font-size:12px;padding:4px 10px;opacity:.75;margin-left:6px">スコアをお試し</button></p></div>
 <section id="public_events" class="box" style="margin:12px 0;border:2px solid var(--ink)"><span class="badge">OPEN EVENTS</span><h2 style="margin:6px 0">📅 開催予定イベント</h2><p class="sub">ログインなしでそのまま申し込めます。メンバーの方はログイン後にも回答できます。</p><div id="public_event_list"><p class="sub">公開イベントを読み込み中…</p></div></section>
-<section id="pickle_signup" class="box" style="margin:12px 0;border:2px solid var(--ink)"><span class="badge">SIGN UP</span><h2 id="ps_title" style="margin:6px 0">🏓 体験・参加の申込</h2><p class="sub" id="ps_intro">ログインなしで申し込めます。必須はニックネームとイベントだけです。一人参加OK・パドル貸出あり、持ち物は動きやすい服装・室内シューズ・飲み物です。</p><p class="sub ph-contact" style="margin:4px 0">連絡先: <b>（未入力）</b></p>
+<section id="pickle_signup" class="box" style="margin:12px 0;border:2px solid var(--ink)"><span class="badge">SIGN UP</span><h2 id="ps_title" style="margin:6px 0">🏓 体験・参加の申込</h2><p class="sub" id="ps_intro">ログインなしで申し込めます。下の項目を入力してから申し込んでください（当日の準備と中止連絡に使います）。一人参加OK・パドル貸出あり、持ち物は動きやすい服装・室内シューズ・飲み物です。</p><p class="sub ph-contact" style="margin:4px 0">連絡先: <b>（未入力）</b></p>
 <label id="ps_event_label">参加したいイベント</label><select id="ps_event" style="width:100%;min-height:52px"><option value="">読み込み中…</option></select>
 <label id="ps_nick_label">ニックネーム（必須）</label><input id="ps_nick" maxlength="30" style="width:100%" placeholder="例: たろう">
-<details id="ps_optional" style="margin:10px 0"><summary style="font-weight:800;cursor:pointer;padding:8px 0">任意項目（レベル・連絡先など）を入力する</summary><p class="sub">入れなくても申し込めます。連絡先は中止連絡などにだけ使います（主催者だけが見ます）。</p><label>レベル（任意）</label><select id="ps_level" style="width:100%"><option>初心者</option><option>初級</option><option>中級</option><option>上級</option></select>
-<label>参加は（任意）</label><select id="ps_visit" style="width:100%"><option>初回</option><option>リピート</option></select>
-<label>どこで知りましたか（任意）</label><select id="ps_channel" style="width:100%"><option>個別連絡</option><option>友人紹介</option><option>SNS</option><option>ジモティー</option><option>公民館掲示</option><option>その他</option></select>
-<label>連絡先（任意・中止連絡用）</label><input id="ps_contact" maxlength="100" style="width:100%" placeholder="LINE ID・メールなど（入れなくても申し込めます）" autocomplete="off">
-<div class="row" style="gap:16px;flex-wrap:wrap;margin:8px 0"><label style="margin:0"><input id="ps_rental" type="checkbox"> パドルレンタル希望</label><label style="margin:0"><input id="ps_announce" type="checkbox" checked> 次回の案内OK</label></div>
-</details><div class="row" id="ps_btn_row"><button id="ps_btn" onclick="pickleSignup()" style="flex:1;min-height:52px;font-size:1.05rem">申し込む</button></div>
+<div id="ps_optional" style="margin:10px 0">
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+<div><label>レベル（必須）</label><select id="ps_level" style="width:100%;min-height:48px"><option value="">選んでください</option><option>初心者</option><option>初級</option><option>中級</option><option>上級</option></select></div>
+<div><label>参加は（必須）</label><select id="ps_visit" style="width:100%;min-height:48px"><option value="">選んでください</option><option>初回</option><option>リピート</option></select></div>
+</div>
+<label>パドル（必須）</label>
+<div class="row" style="gap:10px;flex-wrap:wrap;margin:4px 0 8px">
+<label style="margin:0;flex:1;border:2px solid var(--ink);border-radius:12px;padding:12px;text-align:center;cursor:pointer"><input type="radio" name="ps_rental" value="rent"> 🎾 パドルを借りる</label>
+<label style="margin:0;flex:1;border:2px solid var(--ink);border-radius:12px;padding:12px;text-align:center;cursor:pointer"><input type="radio" name="ps_rental" value="own"> パドルを持参する</label>
+</div>
+<label>連絡先（必須・LINE名／Instagram名／メールなど）</label>
+<input id="ps_contact" maxlength="100" style="width:100%" placeholder="例: LINE名 たろう／Instagram @taro" autocomplete="off">
+<p class="sub" style="margin:4px 0">中止・変更の連絡と、ニックネームとの名前照合に使います。主催者だけが見ます。</p>
+<label>どこで知りましたか</label><select id="ps_channel" style="width:100%;min-height:48px"><option>個別連絡</option><option>友人紹介</option><option>SNS</option><option>ジモティー</option><option>公民館掲示</option><option>その他</option></select>
+<div class="row" style="gap:16px;flex-wrap:wrap;margin:8px 0"><label style="margin:0"><input id="ps_announce" type="checkbox" checked> 次回の案内OK</label></div>
+</div><div class="row" id="ps_btn_row"><button id="ps_btn" onclick="pickleSignup()" style="flex:1;min-height:52px;font-size:1.05rem">申し込む</button></div>
 <p class="sub" id="ps_msg" style="margin:8px 0 0"></p></section>
 <div id="today_access" class="box" style="margin:10px 0 14px;padding:12px 16px"><div class="row" style="justify-content:space-between;align-items:center"><b>📊 本日のアクセス</b><span class="sub">集計中…</span></div></div>
 \n<h2 id="lgbox">ログイン・メンバー登録</h2><p class="sub">クラブメンバー専用です。${esc(msg)}</p>
