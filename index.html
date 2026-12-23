@@ -652,7 +652,8 @@ function signupEventLabel(e){const cap=Number(e.capacity)||0,count=Number(e.part
 function selectSignupEvent(i){const sel=document.getElementById('ps_event');if(sel)sel.value=String(i);const f=document.getElementById('pickle_signup');if(f)f.scrollIntoView({behavior:'smooth',block:'start'});const n=document.getElementById('ps_nick');if(n)setTimeout(()=>n.focus({preventScroll:true}),600)}
 function fmtDateJa(d){const m=String(d||'').match(/^(\d{4})-(\d{2})-(\d{2})/);if(!m)return d||'日程未定';const dt=new Date(+m[1],+m[2]-1,+m[3]);return (+m[2])+'月'+(+m[3])+'日（'+'日月火水木金土'[dt.getDay()]+'）'}
 let CONTACT_INFO='';
-function contactLineHtml(){return 'キャンセル・変更の連絡先: <b>'+esc(CONTACT_INFO||'（未入力）')+'</b>'}
+function contactValueHtml(){const v=String(CONTACT_INFO||'').trim();if(!v)return '<b>（未入力）</b>';const m=v.match(/https:\/\/[^\s<>"']+/);if(!m)return '<b>'+esc(v)+'</b>';const url=m[0].replace(/[)）」』、。]+$/,'');const label=/instagram\.com/i.test(url)?'📷 Instagramで連絡する':/line\.me|lin\.ee/i.test(url)?'💬 LINEで連絡する':'🔗 連絡先を開く';const rest=v.replace(url,'').trim();return (rest?'<b>'+esc(rest)+'</b> ':'')+'<a href="'+esc(url)+'" target="_blank" rel="noopener" style="display:inline-block;padding:10px 16px;margin:4px 0;background:var(--ink,#111);color:var(--bg,#fff);font-weight:900;border-radius:12px;text-decoration:none">'+label+'</a>'}
+function contactLineHtml(){return 'キャンセル・変更の連絡先: '+contactValueHtml()}
 function renderContactInfo(){document.querySelectorAll('.ph-contact').forEach(el=>{el.innerHTML=contactLineHtml()})}
 async function loadContactInfo(){try{const r=await supabaseClient.from('pickle_public_settings').select('value').eq('key','contact_info').maybeSingle();if(!r.error&&r.data&&r.data.value)CONTACT_INFO=String(r.data.value).slice(0,200);}catch(e){}if(!CONTACT_INFO&&typeof S!=='undefined'&&S.contactInfo)CONTACT_INFO=String(S.contactInfo).slice(0,200);renderContactInfo();}
 async function loadPublicEvents(){
