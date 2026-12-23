@@ -663,10 +663,21 @@ async function loadPublicEvents(){
   const rows=uniqueEvents(Array.isArray(result.data)?result.data:[]).sort((a,b)=>String(a.date||'9999').localeCompare(String(b.date||'9999'))||String(a.time||'').localeCompare(String(b.time||'')));
   PUBLIC_EVENTS=rows;
   const sel=document.getElementById('ps_event');
-  if(sel){sel.innerHTML='<option value="">参加したいイベントを選んでください</option>'+rows.map((e,i)=>'<option value="'+i+'">'+esc(signupEventLabel(e))+'</option>').join('')+'<option value="none">日程は未定・相談したい</option>';}
+  if(sel){
+    if(rows.length){sel.innerHTML='<option value="">参加したいイベントを選んでください</option>'+rows.map((e,i)=>'<option value="'+i+'">'+esc(signupEventLabel(e))+'</option>').join('')+'<option value="none">日程は未定・相談したい</option>';}
+    else{
+      sel.style.display='none';
+      const lb=document.getElementById('ps_event_label');if(lb)lb.style.display='none';
+      const intro=document.getElementById('ps_intro');if(intro)intro.textContent='現在、開催予定のイベントはありません。日程が決まったらここに表示されます。ニックネームだけ先に登録しておくと、決まったときに案内できます（参加の予約ではありません）。';
+      let note=document.getElementById('ps_noevent');
+      if(!note){note=document.createElement('div');note.id='ps_noevent';sel.parentNode.insertBefore(note,sel);}
+      note.innerHTML='<div style="border:2px dashed var(--ink);border-radius:14px;padding:14px;margin:8px 0;font-size:1.02rem;line-height:1.7"><b>📅 現在、開催予定のイベントはありません</b><br>日程が決まったら、ここに表示されます。先にニックネームだけ登録しておくか、下の連絡先からお問い合わせください。</div>';
+      const btn=document.getElementById('ps_btn');if(btn)btn.textContent='ニックネームだけ先に登録する';
+    }
+  }
   const nx=document.getElementById('next_event');
-  if(nx){if(rows.length){const e=rows[0];const cap0=Number(e.capacity)||0,rem0=cap0?Math.max(0,cap0-(Number(e.participant_count)||0)):null;nx.innerHTML='<span class="badge">NEXT</span><h2 style="margin:6px 0">🏓 次回の体験会</h2><p style="margin:8px 0;font-size:1.05rem"><b>'+esc(e.title||'イベント')+'</b><br>📅 '+esc(fmtDateJa(e.date))+' '+esc(e.time||'')+(e.endTime?'〜'+esc(e.endTime):'')+'<br>📍 '+esc(e.place||'場所未定')+'<br>💴 '+(e.fee==null||Number(e.fee)===0?'参加費は詳細をご確認ください':'参加費 '+Number(e.fee).toLocaleString('ja-JP')+'円')+(rem0===null?'':rem0===0?'<br>👥 満員です（キャンセル待ちで受け付けます）':'<br>👥 残り'+rem0+'枠')+'</p><p class="sub">一人参加OK・パドル貸出あり。持ち物は動きやすい服装・室内シューズ・飲み物です。</p><button type="button" onclick="selectSignupEvent(0)" style="width:100%;min-height:60px;font-size:1.1rem">'+(rem0===0?'キャンセル待ちで申し込む（ログイン不要）':'この体験会に申し込む（ログイン不要）')+'</button><p class="sub ph-contact" style="margin:8px 0 0">'+contactLineHtml()+'</p>';}else{nx.innerHTML='<span class="badge">NEXT</span><h2 style="margin:6px 0">🏓 次回の体験会</h2><p class="sub">次回日程は準備中です。先に申込だけしておくと、決まったときに案内できます。</p><button type="button" onclick="selectSignupEvent(\'none\')" style="width:100%;min-height:60px;font-size:1.1rem">先に申し込む（ログイン不要）</button>';}}
-  if(!rows.length){root.innerHTML='<p class="sub">現在、一般公開中のイベントはありません。下の申込フォームから先に申し込めます。</p>';return}
+  if(nx){if(rows.length){const e=rows[0];const cap0=Number(e.capacity)||0,rem0=cap0?Math.max(0,cap0-(Number(e.participant_count)||0)):null;nx.innerHTML='<span class="badge">NEXT</span><h2 style="margin:6px 0">🏓 次回の体験会</h2><p style="margin:8px 0;font-size:1.05rem"><b>'+esc(e.title||'イベント')+'</b><br>📅 '+esc(fmtDateJa(e.date))+' '+esc(e.time||'')+(e.endTime?'〜'+esc(e.endTime):'')+'<br>📍 '+esc(e.place||'場所未定')+'<br>💴 '+(e.fee==null||Number(e.fee)===0?'参加費は詳細をご確認ください':'参加費 '+Number(e.fee).toLocaleString('ja-JP')+'円')+(rem0===null?'':rem0===0?'<br>👥 満員です（キャンセル待ちで受け付けます）':'<br>👥 残り'+rem0+'枠')+'</p><p class="sub">一人参加OK・パドル貸出あり。持ち物は動きやすい服装・室内シューズ・飲み物です。</p><button type="button" onclick="selectSignupEvent(0)" style="width:100%;min-height:60px;font-size:1.1rem">'+(rem0===0?'キャンセル待ちで申し込む（ログイン不要）':'この体験会に申し込む（ログイン不要）')+'</button><p class="sub ph-contact" style="margin:8px 0 0">'+contactLineHtml()+'</p>';}else{nx.innerHTML='<span class="badge">NEXT</span><h2 style="margin:6px 0">🏓 次回の体験会</h2><p style="margin:8px 0;font-size:1.05rem"><b>現在、開催予定のイベントはありません</b></p><p class="sub">日程が決まったら、ここに表示されます。ニックネームだけ先に登録しておくと、決まったときに案内できます。</p><button type="button" onclick="selectSignupEvent(\'none\')" style="width:100%;min-height:60px;font-size:1.1rem">ニックネームだけ先に登録する（ログイン不要）</button><p class="sub ph-contact" style="margin:8px 0 0">'+contactLineHtml()+'</p>';}}
+  if(!rows.length){root.innerHTML='<p class="sub"><b>現在、開催予定のイベントはありません。</b>日程が決まったら、ここに表示されます。下のフォームでニックネームだけ先に登録できます。</p>';return}
   root.innerHTML=rows.map(e=>{
    const labels={all:'全レベル',b:'🌱 初心者歓迎',i:'⚡ 中級',a:'🔥 上級'};
    const cap=Number(e.capacity)||0,count=Number(e.participant_count)||0,remaining=cap?Math.max(0,cap-count):null;
@@ -740,7 +751,7 @@ async function pickleSignup(){
     const fee=ev?(ev.fee==null||Number(ev.fee)===0?'参加費は詳細をご確認ください':'参加費 '+Number(ev.fee).toLocaleString('ja-JP')+'円（当日お支払いください）'):'参加費は日程が決まったときに案内します';
     const rental=vals.rental;
     msg.innerHTML='<div style="border:3px solid var(--ink);border-radius:14px;padding:14px;margin-top:10px;font-size:1.02rem;line-height:1.7"><b style="font-size:1.2rem">'+(waitlist?'🕐 キャンセル待ちで受け付けました':'✅ 申込を受け付けました')+'</b><br>'
-      +(ev?'<b>'+esc(ev.title||'イベント')+'</b><br>📅 '+esc(fmtDateJa(ev.date))+' '+esc(ev.time||'')+(ev.endTime?'〜'+esc(ev.endTime):'')+'<br>📍 '+esc(ev.place||'場所未定')+'<br>':'日程は決まり次第案内します。<br>')
+      +(ev?'<b>'+esc(ev.title||'イベント')+'</b><br>📅 '+esc(fmtDateJa(ev.date))+' '+esc(ev.time||'')+(ev.endTime?'〜'+esc(ev.endTime):'')+'<br>📍 '+esc(ev.place||'場所未定')+'<br>':'<b>開催予定のイベントはまだありません。</b>ニックネームの先行登録を受け付けました（参加の予約ではありません）。日程が決まり次第案内します。<br>')
       +'💴 '+fee+'<br>🎒 持ち物: 動きやすい服装・室内シューズ・飲み物'+(rental?'（パドルはレンタルを用意します）':'（パドルがあれば持参、なければ当日貸し出します）')+'<br>'
       +(waitlist?'定員に達しているためキャンセル待ちです。空きが出たら、連絡先を入れた方には主催者から連絡します。連絡先が無い場合は当日参加できないことがあります。<br>':'')
       +(serverChecked?'':'申込内容は主催者が確認します。定員を超えていた場合はキャンセル待ちになることがあります。<br>')
@@ -760,8 +771,8 @@ async function showLogin(msg="",invite=""){
   d.style.cssText="position:fixed;inset:0;width:auto;height:auto;z-index:60;background:var(--bg);overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:calc(env(safe-area-inset-top,0px) + 24px) max(16px,env(safe-area-inset-left,0px)) calc(env(safe-area-inset-bottom,0px) + 24px) max(16px,env(safe-area-inset-right,0px))";
   d.innerHTML=`<main>${heroBlock(true)}<section id="next_event" class="box" style="margin:10px 0 14px;border:3px solid var(--ink)"><span class="badge">NEXT</span><h2 style="margin:6px 0">🏓 次回の体験会</h2><p class="sub">読み込み中…</p></section><div class="box" style="margin:10px 0 14px;border:2px solid var(--ink)"><span class="badge">WELCOME</span><h2 style="margin:6px 0">はじめてでも、気軽に楽しめる！🏓</h2><p class="sub" style="margin:4px 0">🌱 初心者歓迎・一人参加OK・パドル貸出あり。ログイン不要、ニックネームだけで申し込めます。活動エリアは愛知県・東海市／大府市／知多市周辺です。</p><p class="sub" style="margin:4px 0">持ち物は動きやすい服装・室内シューズ・飲み物。参加費は各イベントに表示しています。<button type="button" class="g" onclick="openRules()" style="font-size:12px;padding:4px 10px;margin-left:6px">📖 ルールを見る</button><button type="button" class="g" onclick="openDemo()" style="font-size:12px;padding:4px 10px;opacity:.75;margin-left:6px">スコアをお試し</button></p></div>
 <section id="public_events" class="box" style="margin:12px 0;border:2px solid var(--ink)"><span class="badge">OPEN EVENTS</span><h2 style="margin:6px 0">📅 開催予定イベント</h2><p class="sub">ログインなしでそのまま申し込めます。メンバーの方はログイン後にも回答できます。</p><div id="public_event_list"><p class="sub">公開イベントを読み込み中…</p></div></section>
-<section id="pickle_signup" class="box" style="margin:12px 0;border:2px solid var(--ink)"><span class="badge">SIGN UP</span><h2 style="margin:6px 0">🏓 体験・参加の申込</h2><p class="sub">ログインなしで申し込めます。必須はニックネームとイベントだけです。一人参加OK・パドル貸出あり、持ち物は動きやすい服装・室内シューズ・飲み物です。</p><p class="sub ph-contact" style="margin:4px 0">キャンセル・変更の連絡先: <b>（未入力）</b></p>
-<label>参加したいイベント</label><select id="ps_event" style="width:100%;min-height:52px"><option value="">読み込み中…</option></select>
+<section id="pickle_signup" class="box" style="margin:12px 0;border:2px solid var(--ink)"><span class="badge">SIGN UP</span><h2 style="margin:6px 0">🏓 体験・参加の申込</h2><p class="sub" id="ps_intro">ログインなしで申し込めます。必須はニックネームとイベントだけです。一人参加OK・パドル貸出あり、持ち物は動きやすい服装・室内シューズ・飲み物です。</p><p class="sub ph-contact" style="margin:4px 0">キャンセル・変更の連絡先: <b>（未入力）</b></p>
+<label id="ps_event_label">参加したいイベント</label><select id="ps_event" style="width:100%;min-height:52px"><option value="">読み込み中…</option></select>
 <label>ニックネーム（必須）</label><input id="ps_nick" maxlength="30" style="width:100%" placeholder="例: たろう">
 <details style="margin:10px 0"><summary style="font-weight:800;cursor:pointer;padding:8px 0">任意項目（レベル・連絡先など）を入力する</summary><p class="sub">入れなくても申し込めます。連絡先は中止連絡などにだけ使います（主催者だけが見ます）。</p><label>レベル（任意）</label><select id="ps_level" style="width:100%"><option>初心者</option><option>初級</option><option>中級</option><option>上級</option></select>
 <label>参加は（任意）</label><select id="ps_visit" style="width:100%"><option>初回</option><option>リピート</option></select>
