@@ -665,16 +665,19 @@ async function loadPublicEvents(){
  }catch(error){console.error('public events load failed',error);root.innerHTML='<p class="sub">公開イベントを読み込めませんでした。時間をおいて再読み込みしてください。</p>';}
 }
 
-// ログイン済みメンバーを共有メンバーDB(pickle_members)へ同期（失敗してもログインを壊さない）
+// ログイン済みメンバー＋セッション参加メンバーを共有メンバーDB(pickle_members)へ同期（失敗してもログインを壊さない）
 async function syncSharedMembers(){
   try{
-    const names = ROLE==="admin" ? (S.members||[]).map(m=>m&&m.n).filter(Boolean)
+    // 管理者: 名簿(S.members)＋セッション参加メンバー(S.players)。メンバー: 自分のみ
+    const names = ROLE==="admin" ? [...(S.members||[]).map(m=>m&&m.n), ...(S.players||[])]
                 : (ROLE==="member"&&ME ? [ME] : []);
     if(!names.length) return;
     let done=[]; try{done=JSON.parse(localStorage.getItem("ph_shared_synced")||"[]")}catch(e){}
-    const todo=[...new Set(names.map(n=>String(n).trim().slice(0,30)).filter(Boolean))].filter(n=>!done.includes(n));
+    const todo=[...new Set(names.map(n=>String(n||"").trim().slice(0,30)).filter(Boolean))].filter(n=>!done.includes(n));
     if(!todo.length) return;
-    const rows=todo.map(n=>({nickname:n,level:"初心者",visit_type:"リピート",channel:"その他",rental:false,announce_ok:false,source:"hub-login"}));
+    // レベルはセッション登録時の評価(S.rt: BEGINNER=2.5/INTERMEDIATE=3.5/ADVANCED=4.5)から変換。無ければ初心者
+    const lvJa=n=>{const r=S.rt&&S.rt[n];return r==null||r<3?"初心者":r<4?"中級":"上級"};
+    const rows=todo.map(n=>({nickname:n,level:lvJa(n),visit_type:"リピート",channel:"その他",rental:false,announce_ok:false,source:"hub-login"}));
     const r=await supabaseClient.from("pickle_members").insert(rows);
     if(r.error) throw r.error;
     try{localStorage.setItem("ph_shared_synced",JSON.stringify([...done,...todo].slice(-500)))}catch(e){}
@@ -2023,7 +2026,7 @@ async function sesAdd(){if(ROLE!=="admin"){alert("セッション参加者の登
 if(S.players.some(p=>normName(p)===normName(n))){alert("同じ名前の人がすでにいます");return}
 S.players.push(n);if(!isMember(n)){S.rt=S.rt||{};S.rt[n]=LVN[SES.lv]}
 if(!await save()){await reloadState(false);draw();alert("参加者を保存できませんでした。最新状態に戻しました");return}
-if(f)f.value="";draw();const next=$("ses_name");if(next)next.focus()}
+if(f)f.value="";draw();syncSharedMembers();const next=$("ses_name");if(next)next.focus()}
 async function sesLv(i){if(ROLE!=="admin"){alert("参加者のレベル変更は管理者のみ行えます");return}const n=S.players[i];if(isMember(n)){alert("メンバーのレベルは、プロフィールの自己評価が使われます");return}const o=["b","i","a"],k=o[(o.indexOf(lvOf(n))+1)%3];S.rt=S.rt||{};S.rt[n]=LVN[k];if(!await save()){await reloadState(false);alert("レベルを保存できませんでした")}draw()}
 function sesDel(i){if(ROLE!=="admin"){alert("参加者の削除は管理者のみ行えます");return}const n=S.players[i];if(n==null)return;ask(`${n}さんを外します。この人の試合も削除されます。よろしいですか？`,async()=>{
 const f=j=>j>i?j-1:j;
