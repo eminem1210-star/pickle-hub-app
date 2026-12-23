@@ -1703,10 +1703,10 @@ function editEvent(index){const event=S.events[index];if(!event)return;S.adminEv
 function cancelEditEvent(){S.adminEventEdit="";clearEventDraft();draw()}
 function deleteEvent(index){const eventTitle=S.events[index]?.title||"イベント";ask("このイベントと参加回答を削除しますか？",async()=>{S.events.splice(index,1);S.adminEventEdit="";if(!await saveOrRestore("イベント削除を保存できませんでした。最新状態に戻しました"))return;logMemberUpdate("管理者","イベントを削除: "+(eventTitle||"イベント"));draw()})}
 function events(){
-const selected=S.members.some(member=>member.n===profileSessionName)?profileSessionName:"";
+const selected=ROLE==="admin"?adminSelfName():(S.members.some(member=>member.n===profileSessionName)?profileSessionName:"");
 const upcoming=uniqueEvents(S.events||[]).sort((a,b)=>(a.date||"").localeCompare(b.date||""));
 const legacy=(S.posts||[]).map((post,index)=>({post,index})).filter(x=>x.post.eventDate);
-return `<span class="badge">CLUB EVENTS</span><h1>イベント募集</h1><p class="sub">開催日と場所を確認し、参加・不参加を回答してください。</p>${selected?`<div class="row"><span>ログイン中: ${memberIcon(selected,24)} <b>${esc(selected)}</b></span></div>`:`<p class="sub">管理者アカウントでは参加の回答はできません。メンバーとしてログインして回答してください。</p>`}${upcoming.map(event=>eventMemberCard(event,selected)).join("")}${legacy.length?`<h2>以前の募集投稿</h2>${legacy.map(x=>postCard(x.post,x.index)).join("")}`:""}${!upcoming.length&&!legacy.length?'<p class="sub">公開中のイベントはありません。</p>':""}${newsBoard()}`
+return `<span class="badge">CLUB EVENTS</span><h1>イベント募集</h1><p class="sub">開催日と場所を確認し、参加・不参加を回答してください。</p>${ROLE==="admin"?adminSelfPicker():""}${selected?`<div class="row"><span>ログイン中: ${memberIcon(selected,24)} <b>${esc(selected)}</b></span></div>`:`<p class="sub">${ROLE==="admin"?"「あなたの名前」を選ぶと参加の回答ができます。":"参加可否を回答するにはログインしてください。"}</p>`}${upcoming.map(event=>eventMemberCard(event,selected)).join("")}${legacy.length?`<h2>以前の募集投稿</h2>${legacy.map(x=>postCard(x.post,x.index)).join("")}`:""}${!upcoming.length&&!legacy.length?'<p class="sub">公開中のイベントはありません。</p>':""}${newsBoard()}`
 }
 function eventMemberCard(event,memberName){
 const counts=eventCounts(event),response=event.responses&&event.responses[memberName];
@@ -1759,8 +1759,22 @@ async function eventPaddleRespond(eventId,choice){
   }catch(e){alert(String(e.message||"").includes("attending")?"先にイベント参加の回答をしてください":"パドル回答を保存できませんでした");}
 }
 
+/* 管理者自身の名前（名簿から選択・端末に保存） */
+function adminSelfName(){if(ROLE!=="admin")return "";let n="";try{n=localStorage.getItem("ph_admin_self")||""}catch(e){}return (S.members||[]).some(m=>m.n===n)?n:""}
+function setAdminSelf(n){try{localStorage.setItem("ph_admin_self",n||"")}catch(e){}draw()}
+function adminSelfPicker(){if(ROLE!=="admin")return "";const cur=adminSelfName();return `<div class="box" style="margin:10px 0"><label>あなたの名前（管理者として回答）</label><select style="width:100%;min-height:52px;font-size:16px" onchange="setAdminSelf(this.value)"><option value="">名簿から選んでください</option>${memberOptions(cur)}</select>${cur?"":'<p class="sub" style="margin:6px 0 0">名前を選ぶと、各イベントで「参加する／参加しない」を回答できます。</p>'}</div>`}
 async function respondEvent(eventId,status){
-const event=(S.events||[]).find(i=>i.id===eventId);if(!event||!profileSessionName){alert("ログインし直してください");return}
+const event=(S.events||[]).find(i=>i.id===eventId);if(!event){alert("ログインし直してください");return}
+if(ROLE==="admin"){
+const me=adminSelfName();if(!me){alert("先に「あなたの名前」を名簿から選んでください");return}
+event.responses=event.responses||{};const cur=event.responses[me];let st=status;
+if(status==="yes"&&cur!=="yes"){const c=eventCounts(event);st=(event.capacity&&c.yes.length>=event.capacity)?"wait:"+Date.now():"yes"}
+event.responses[me]=st;
+if(st==="no"&&event.capacity){const c=eventCounts(event);if(c.yes.length<event.capacity&&c.wait.length)event.responses[c.wait[0].n]="yes"}
+if(!await saveOrRestore("回答を保存できませんでした。最新状態に戻しました"))return;
+logMemberUpdate(me,(st==="yes"?"イベント参加回答: ":String(st).startsWith("wait")?"キャンセル待ち登録: ":"イベント不参加回答: ")+event.title);
+draw();toast(st==="yes"?"参加で回答しました":String(st).startsWith("wait")?"満員のため、キャンセル待ちに登録しました":"不参加で回答しました");return}
+if(!profileSessionName){alert("ログインし直してください");return}
 let st=status;try{const r=await rpc("event_respond",{p_event:eventId,p_status:status});st=(r&&r.status)||status}catch(e){console.error(e);alert("回答を保存できませんでした。通信状態を確認してください");return}
 logMemberUpdate(profileSessionName,(st==="yes"?"イベント参加回答: ":st==="wait"?"キャンセル待ち登録: ":"イベント不参加回答: ")+event.title);
 try{await reloadState();toast(st==="yes"?"参加で回答しました":st==="wait"?"満員のため、キャンセル待ちに登録しました。空きが出たら自動で繰り上がります":"不参加で回答しました")}catch(e){console.error(e);alert("回答は保存済みですが、画面更新に失敗しました。再読み込みしてください")}
@@ -2285,7 +2299,7 @@ if(HF.l!=="all")evs=evs.filter(e=>(e.level||"all")==="all"||e.level===HF.l);
 if(HF.o)evs=evs.filter(e=>!(+e.capacity)||eventCounts(e).remaining>0);
 const chip=(l,on,fn)=>`<button class="fchip ${on?"on":""}" aria-pressed="${on}" onclick="${fn};draw()">${l}</button>`;
 return `${heroBlock()}<div id="today_access" class="box" style="margin:10px 0 14px;padding:12px 16px"><div class="row" style="justify-content:space-between;align-items:center"><b>📊 本日のアクセス</b><span class="sub">集計中…</span></div></div>${pendBanner()}
-<section class="home-section" id="home_events"><div class="home-section-head"><h2>📅 参加できるイベント</h2><span class="sub">日程・場所・参加条件を確認できます</span></div><div class="hscroll">${[["all","すべて"],["today","今日"],["week","今週"]].map(([k,l])=>chip(l,HF.d===k,`HF.d='${k}'`)).join("")}</div><div class="hscroll" style="padding-top:0">${[["all","全レベル"],["b","🌱 初心者"],["i","⚡ 中級"],["a","🔥 上級"]].map(([k,l])=>chip(l,HF.l===k,`HF.l='${k}'`)).join("")}${chip("🟢 空きあり",HF.o,"HF.o=!HF.o")}</div>${evs.map(e=>sessionCard(e,ROLE==="admin"?"":ME)).join("")||mnote("orange","現在、条件に合うイベントはありません。別の日程や条件も確認してみてください。")}</section>
+<section class="home-section" id="home_events"><div class="home-section-head"><h2>📅 参加できるイベント</h2><span class="sub">日程・場所・参加条件を確認できます</span></div><div class="hscroll">${[["all","すべて"],["today","今日"],["week","今週"]].map(([k,l])=>chip(l,HF.d===k,`HF.d='${k}'`)).join("")}</div><div class="hscroll" style="padding-top:0">${[["all","全レベル"],["b","🌱 初心者"],["i","⚡ 中級"],["a","🔥 上級"]].map(([k,l])=>chip(l,HF.l===k,`HF.l='${k}'`)).join("")}${chip("🟢 空きあり",HF.o,"HF.o=!HF.o")}</div>${(ROLE==="admin"?adminSelfPicker():"")+evs.map(e=>sessionCard(e,ROLE==="admin"?adminSelfName():ME)).join("")||mnote("orange","現在、条件に合うイベントはありません。別の日程や条件も確認してみてください。")}</section>
 ${ROLE==="member"||ROLE==="admin"?'<section class="home-section"><div class="home-section-head"><h2>🎾 今日の練習を記録</h2><span class="sub">対戦ペアづくり・スコア入力はこちら</span></div><button style="width:100%;min-height:58px" onclick="go(\'se\')">対戦セッションを始める →</button></section>':""}
 ${topExtras()}`}
 /* ルールQ&A（ポップなモーダル） */
